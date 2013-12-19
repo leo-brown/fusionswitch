@@ -1,17 +1,19 @@
 <?php
-require __DIR__.'/Server.class.php';
+require __DIR__.'/Listener.class.php';
 
 /**
-  * Creates a server, and dispatches inbound/outbound requests to/from
-  * the server.
+  * Creates a server, and listeners, and dispatches inbound/outbound requests to/from the network
   *  - Listens on interface(s)
+  *  - Starts Listeners for each socket to wait for packets
+  *  - Receives packets from Listeners
   *  - Passes packets to server
-  *  - Relays outbound packets from server to network
+  *  - Relays outbound packets from server to network (TBC)
   */
 Class Dispatcher{
 
-	var $sockets=array();
+	var $listeners=array();
 	var $server=false;
+	var $bind_addresses=false;
 
 	/**
 	  * Constructor
@@ -19,67 +21,46 @@ Class Dispatcher{
 	  */
 	function Dispatcher($bind_addresses=array()){
 
+		$this->bind_addresses = $bind_addresses;
+
 		// load libs
 		if(!@require_once(__DIR__.'/SIPMessage.class.php')){
 			return false;
 		}
-
 		// loop bind addresses and listen on them
-		foreach((array) $bind_addresses as $address){
+		foreach((array) $this->bind_addresses as $address){
+
 			list($bind_ip, $bind_port) = explode(':', $address);
 			print "Listening on $address\n";
-			$socket = stream_socket_server("udp://{$address}", $errno, $errstr, STREAM_SERVER_BIND);
-			if($socket){
-				socket_set_blocking($socket, 0);
-				$this->sockets[$address] = $socket;
-			}
+
+			$this->listeners[] = new Listener($address, $dispatcher);
 		}
 
-		if(!$this->sockets){
-			die("No available interfaces.\n");
+		foreach($this->listeners as &$listener){
+			$listener->start();
 		}
 
 		// create a server
 		$this->server = new Server();
+		$this->server->start();
 
-		// Read from sockets
+		// output
 		print "Started.\n";
-		if($this->sockets){
-			while(true) foreach($this->sockets as $address => $socket){
-				if($message = $this->read($address, $socket)){
-					$this->server->process($message);
-				}
-				usleep(1000);
-			}
-		}
 	}
 
 	/**
-	  * Reads a packet from an interface/socket combo
+	  *
 	  *
 	  */
-	function read($address, $socket){
-
-		if (!$socket) return false;
-		list($bind_ip, $bind_port) = explode(':', $address);
-
-		// we should use socket_select() here to look for changes to sockets
-		// ...
-
-		// listen for a packet
-		if($pkt = stream_socket_recvfrom($socket, 65535, 0, $peer)){
-
-			// peer
-			$peer = explode(':', $peer);
-
-			// Load SIPMessage class based on this packet
-			return new SIPMessage($pkt, $peer[0], $peer[1], $bind_ip, $bind_port);
-		}
-	}
-
-	function __descontruct(){
-		foreach($this->sockets as $socket){
-			socket_close($socket);
-		}
+	function receive($message){
+		$msg = new SIPMessage(
+			$message['data'],
+			$message['from_ip'],
+			$message['from_port'],
+			'123',
+			'456'
+		);
+		$this->server->process($msg);
+		return true;
 	}
 }

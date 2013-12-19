@@ -4,10 +4,10 @@
   * A call begins with a SIP Packet which has started the call
   *
   */
-Class Call extends Thread{
+Class Call extends Worker{
 
 	// Array of all packets sent/received on the call
-	private $packets=array();
+	private $packets = array();
 
 	// Call state - INIT, ROUTING, RINGING, ANSWERED, CLEARED
 	const STATE_INIT = 0;
@@ -17,7 +17,19 @@ Class Call extends Thread{
 	const STATE_ANSWERED = 4;
 	const STATE_CLEARED = 5;
 
-	private $state = STATE_INIT;
+	private $state = 0;
+
+	/**
+	  * Runs the Call thread
+	  *
+	  * @author Leo Brown
+	  */
+	function run(){
+		while(true){
+			print "Call ". $this->getThreadId() ." Packets = " . count($this->packets) ."\n";
+			sleep(5);
+		}
+	}
 
 	/**
 	  * Starts a new call based on an INVITE
@@ -40,13 +52,13 @@ Class Call extends Thread{
 
 		// process packet based on state and packet type
 		switch($this->state){
-			case STATE_INIT;
+			case Call::STATE_INIT;
 				if('INVITE' == $packet->verb){
-					$this->log('New INVITE', "From: $packet->from To: $packet->to");
+					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 				}
-				$this->state = STATE_ROUTING;
-			}
-		}		
+				$this->state = Call::STATE_ROUTING;
+			break;
+		}	
 	}
 
 	/**
@@ -54,7 +66,8 @@ Class Call extends Thread{
 	  *
 	  * @author Leo Brown
 	  */
-	function log($title, $message, $level){
+	function logMessage($title, $message, $level=0){
 		print "$title -> $message\n";
 	}
+
 }

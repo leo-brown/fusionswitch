@@ -294,4 +294,21 @@ Class SIPMessage{
 		$this->content_type = trim($ctype);
 	}
 
+	/**
+	  * Gets TO
+	  *
+	  * @author Leo Brown
+	  */
+	public function getTo(){
+		return $this->to;
+	}
+
+	/**
+	  * Gets From
+	  *
+	  * @author Leo Brown
+	  */
+	public function getFrom(){
+		return $this->from;
+	}
 }
