@@ -24,7 +24,7 @@ Class Dispatcher{
 		$listeners = array();
 		foreach($bind_addresses as $address){
 			$listener = new Listener($address);
-			$this->listeners[] = $listener;
+			$this->listeners[$address] = $listener;
 			$listener->start();
 		}
 

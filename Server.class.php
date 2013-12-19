@@ -9,22 +9,34 @@ require_once __DIR__.'/SIPMessage.class.php';
   */
 Class Server extends Worker{
 
-	public $listeners=array();
+	public $listeners = array();
+	public $packet_count = 0;
 
+	/**
+	  *
+	  *
+	  */
 	function __construct($listeners){
 		$this->listeners = $listeners;
 	}
 
+	/**
+	  * Run the server, getting new packets and processing them.
+	  * 
+	  */
 	function run(){
-
 		$calls = array();
-                while(1){
-                        usleep(1000);
-                        foreach($this->listeners as $listener){
-                                if($packet = $listener->shift()){
+		while(1){
+			usleep(1000);
+                        foreach($this->listeners as $address => $listener){
+				if($packet = $listener->shift()){
 					$message = $this->load($packet);
+					list($ip, $port) = explode(':', $address);
+					$message->to_ip=$ip;
+					$message->to_port=$port;
 					$this->process($message, $calls);
-                                }
+					$this->packet_count++;
+				}
                         }
                 }
 
@@ -39,18 +51,18 @@ Class Server extends Worker{
 
 		// add message if needed
 		if($calls[$message->call_id]){
-print "Adding packet to call {$message->call_id}\n";
 			$calls[$message->call_id]->receive($message);
+			if($calls[$message->call_id]->state == 5){
+				print "Clearing dead call {$message->call_id}\n";
+				unset($calls[$message->call_id]);
+			}
 		}
 		else{
 			$call = new Call($message);
-			$call->start();
-			$calls[$message->call_id]=$call;
+			$calls[$message->call_id] = $call;
 		}
 
-return true;
-
-		print "{$message->from_ip}:{$message->from_port} -> {$message->to_ip}:{$message->to_port}\n";
+		print "[{$this->packet_count}] {$message->from_ip}:{$message->from_port} -> {$message->to_ip}:{$message->to_port}\n";
 
 		if($message->verb){
 			print "[$message->call_id] {$message->verb} {$message->uri}\n";

@@ -48,7 +48,7 @@ Class Listener extends Worker{
 
 				$this[] = $message;
 			}
-			usleep(1000);
+			usleep(10000);
 		}
 	}
 

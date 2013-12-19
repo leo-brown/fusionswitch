@@ -4,7 +4,7 @@
   * A call begins with a SIP Packet which has started the call
   *
   */
-Class Call extends Worker{
+Class Call{
 
 	// Array of all packets sent/received on the call
 	private $packets = array();
@@ -17,18 +17,15 @@ Class Call extends Worker{
 	const STATE_ANSWERED = 4;
 	const STATE_CLEARED = 5;
 
-	private $state = 0;
+	public $state = 0;
 
 	/**
 	  * Runs the Call thread
 	  *
 	  * @author Leo Brown
 	  */
-	function run(){
-		while(true){
-			print "Call ". $this->getThreadId() ." Packets = " . count($this->packets) ."\n";
-			usleep(1000000);
-		}
+	function state(){
+		print "Call ". $this->getThreadId() ." State = ".$this->state. " Packets = " . count($this->packets) ."\n";
 	}
 
 	/**
@@ -55,8 +52,16 @@ Class Call extends Worker{
 			case Call::STATE_INIT;
 				if('INVITE' == $packet->verb){
 					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
+					$this->state = Call::STATE_ROUTING;
 				}
-				$this->state = Call::STATE_ROUTING;
+			break;
+
+			// Handle BYE message
+			case Call::STATE_ROUTING:
+				if('BYE' == $packet->verb){
+					$this->logMessage('Call Teardown', "From: ".$packet->getFrom()." To: ".$packet->getTo());
+					$this->state = Call::STATE_CLEARED;
+				}
 			break;
 		}	
 	}
