@@ -20,9 +20,6 @@ Class Dispatcher{
 	  */
 	function __construct($bind_addresses=array()){
 
-		// create a server
-		$this->server = new Server();
-
 		// create listeners
 		$listeners = array();
 		foreach($bind_addresses as $address){
@@ -31,35 +28,9 @@ Class Dispatcher{
 			$listener->start();
 		}
 
-		while(1){
-			usleep(1000);
+		// create a server
+		$this->server = new Server($this->listeners);
+		$this->server->start();
 
-			// look for data in network processor
-			foreach($this->listeners as $listener){
-				if($packet = $listener->shift()){
-					$this->receive($packet);
-				}
-			}
-		}
-	}
-
-	/**
-	  *
-	  *
-	  */
-	function receive($message){
-
-		if(!@$message['data']) return false;
-
-		$msg = new SIPMessage(
-			$message['data'],
-			$message['from_ip'],
-			$message['from_port'],
-			$message['to_ip'],
-			$message['to_port']
-		);
-
-		$this->server->process($msg);
-		return true;
 	}
 }

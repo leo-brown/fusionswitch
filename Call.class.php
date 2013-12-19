@@ -27,7 +27,7 @@ Class Call extends Worker{
 	function run(){
 		while(true){
 			print "Call ". $this->getThreadId() ." Packets = " . count($this->packets) ."\n";
-			sleep(1);
+			usleep(1000000);
 		}
 	}
 
