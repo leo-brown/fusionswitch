@@ -7,6 +7,13 @@
   *  - Creates new listeners as required
   */
 
+
+// Check for threading support
+@dl('pthreads.so');
+if(!class_exists('Thread')){
+	die('No Threading Support');
+}
+
 // Load settings
 $config_file = __DIR__.'/config.ini';
 if(!$settings = getSettings($config_file)){

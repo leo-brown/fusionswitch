@@ -1,4 +1,6 @@
 <?php
+require __DIR__.'/Server.class.php';
+
 /**
   * Creates a server, and dispatches inbound/outbound requests to/from
   * the server.
@@ -9,6 +11,7 @@
 Class Dispatcher{
 
 	var $sockets=array();
+	var $server=false;
 
 	/**
 	  * Constructor
@@ -25,53 +28,52 @@ Class Dispatcher{
 		foreach((array) $bind_addresses as $address){
 			list($bind_ip, $bind_port) = explode(':', $address);
 			print "Listening on $address\n";
-			$this->sockets[$address] = stream_socket_server("udp://{$address}", $errno, $errstr, STREAM_SERVER_BIND);
+			$socket = stream_socket_server("udp://{$address}", $errno, $errstr, STREAM_SERVER_BIND);
+			if($socket){
+				socket_set_blocking($socket, 0);
+				$this->sockets[$address] = $socket;
+			}
 		}
+
+		if(!$this->sockets){
+			die("No available interfaces.\n");
+		}
+
+		// create a server
+		$this->server = new Server();
 
 		// Read from sockets
 		print "Started.\n";
-		while(true)
-		foreach($this->sockets as $address => $socket){
-			$this->process($address, $socket);
-			usleep(1000);
+		if($this->sockets){
+			while(true) foreach($this->sockets as $address => $socket){
+				if($message = $this->read($address, $socket)){
+					$this->server->process($message);
+				}
+				usleep(1000);
+			}
 		}
 	}
 
 	/**
-	  * Creates a new listener on an interface and port
+	  * Reads a packet from an interface/socket combo
 	  *
 	  */
-	function process($address, $socket){
-
-		list($bind_ip, $bind_port) = explode(':', $address);
+	function read($address, $socket){
 
 		if (!$socket) return false;
+		list($bind_ip, $bind_port) = explode(':', $address);
 
-		// disable blocking mode
-		socket_set_blocking($socket, 0);
+		// we should use socket_select() here to look for changes to sockets
+		// ...
 
-		while($pkt = stream_socket_recvfrom($socket, 65535, 0, $peer)){
+		// listen for a packet
+		if($pkt = stream_socket_recvfrom($socket, 65535, 0, $peer)){
 
 			// peer
 			$peer = explode(':', $peer);
 
 			// Load SIPMessage class based on this packet
-			$sip = new SIPMessage($pkt, $peer[0], $peer[1]);
-
-			print "{$peer[0]}:{$peer[1]} -> {$bind_ip}:{$bind_port}\n";
-			if($sip->verb){
-				print "[$sip->call_id] {$sip->verb} {$sip->uri}\n";
-			}
-			else{
-				print "[$sip->call_id] {$sip->code} {$sip->status}\n";
-			}
-
-			// if we have a Call by this ID, update the Call
-
-			// otherwise, create a new call based on this message
-
-			// stream_socket_sendto($socket, date("D M j H:i:s Y\r\n"), 0, $peer);
-
+			return new SIPMessage($pkt, $peer[0], $peer[1], $bind_ip, $bind_port);
 		}
 	}
 

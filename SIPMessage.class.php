@@ -20,8 +20,10 @@ Class SIPMessage{
 	public $status;
 
 	// Networking data
-	private $from_ip;
-	private $from_port;
+	public $from_ip;
+	public $from_port;
+	public $to_ip;
+	public $to_port;
 	
 	// Core SIP parameters
 	public $call_id;
@@ -49,9 +51,11 @@ Class SIPMessage{
 	  * 
 	  * @author Leo Brown
 	  */
-	function SIPMessage($payload=false, $source_ip=false, $source_port=false){
+	function SIPMessage($payload=false, $source_ip=false, $source_port=false, $dest_ip=false, $dest_port=false){
 		$this->from_ip = $source_ip;
 		$this->from_port = $source_port;
+		$this->to_ip = $dest_ip;
+		$this->to_port = $dest_port;
 		$this->absorbPayload($payload);
 	}
 
