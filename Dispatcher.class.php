@@ -1,5 +1,5 @@
 <?php
-require __DIR__.'/Listener.class.php';
+require_once __DIR__.'/Listener.class.php';
 
 /**
   * Creates a server, and listeners, and dispatches inbound/outbound requests to/from the network
@@ -11,41 +11,36 @@ require __DIR__.'/Listener.class.php';
   */
 Class Dispatcher{
 
-	var $listeners=array();
-	var $server=false;
+	// bind addresses
 	var $bind_addresses=false;
 
 	/**
 	  * Constructor
 	  *
 	  */
-	function Dispatcher($bind_addresses=array()){
-
-		$this->bind_addresses = $bind_addresses;
-
-		// load libs
-		if(!@require_once(__DIR__.'/SIPMessage.class.php')){
-			return false;
-		}
-		// loop bind addresses and listen on them
-		foreach((array) $this->bind_addresses as $address){
-
-			list($bind_ip, $bind_port) = explode(':', $address);
-			print "Listening on $address\n";
-
-			$this->listeners[] = new Listener($address, $dispatcher);
-		}
-
-		foreach($this->listeners as &$listener){
-			$listener->start();
-		}
+	function __construct($bind_addresses=array()){
 
 		// create a server
 		$this->server = new Server();
-		$this->server->start();
 
-		// output
-		print "Started.\n";
+		// create listeners
+		$listeners = array();
+		foreach($bind_addresses as $address){
+			$listener = new Listener($address);
+			$this->listeners[] = $listener;
+			$listener->start();
+		}
+
+		while(1){
+			usleep(1000);
+
+			// look for data in network processor
+			foreach($this->listeners as $listener){
+				if($packet = $listener->shift()){
+					$this->receive($packet);
+				}
+			}
+		}
 	}
 
 	/**
@@ -53,13 +48,17 @@ Class Dispatcher{
 	  *
 	  */
 	function receive($message){
+
+		if(!@$message['data']) return false;
+
 		$msg = new SIPMessage(
 			$message['data'],
 			$message['from_ip'],
 			$message['from_port'],
-			'123',
-			'456'
+			$message['to_ip'],
+			$message['to_port']
 		);
+
 		$this->server->process($msg);
 		return true;
 	}

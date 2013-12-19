@@ -9,7 +9,7 @@
 
 
 // Check for threading support
-@dl('pthreads.so');
+dl('pthreads.so');
 if(!class_exists('Thread')){
 	die('No Threading Support');
 }

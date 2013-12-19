@@ -1,33 +1,15 @@
 <?php
 require_once __DIR__.'/Call.class.php';
+require_once __DIR__.'/SIPMessage.class.php';
 
 /**
   * Creates a server.
   *  - Receives new SIPMessage Objects
   *  - 
   */
-Class Server extends Worker{
+Class Server{
 
-	var $calls=array();
-
-	/**
-	  *
-	  *
-	  */
-	function run(){
-		while(true){
-			print "Calls: ". count($this->calls). "\n";
-			sleep(5);
-		};
-	}
-
-	/**
-	  * Constructor
-	  *
-	  */
-	function Server(){
-
-	}
+	public $calls=array();
 
 	/**
 	  * Processes a new packet
@@ -36,16 +18,18 @@ Class Server extends Worker{
 	  */
 	function process($message){
 
-print "Creator: ".$this->getCreatorId()."\n";
-print "Thread: ".$this->getThreadId()."\n";
-
-		if(!$this->calls[$message->call_id]){
-			$call = new Call($message);
-			$call->start();
+		// add message if needed
+		if(@$this->calls[$message->call_id]){
+print "Adding packet to call {$message->call_id}\n";
+			$this->calls[$message->call_id]->receive($message);
 		}
 		else{
-			$calls[$message->call_id]->receive($message);
+			$call = new Call($message);
+			$call->start();
+			$this->calls[$message->call_id]=$call;
 		}
+
+return true;
 
 		print "{$message->from_ip}:{$message->from_port} -> {$message->to_ip}:{$message->to_port}\n";
 

@@ -8,27 +8,25 @@ require __DIR__.'/Server.class.php';
   */
 Class Listener extends Worker{
 
-	private $address;
-	private $dispatcher;
-
-	public $socket;
-
 	/**
 	  * Thread starter
 	  *
 	  */
-	function Listener(&$address, &$dispatcher){
+	function __construct($address){
 		$this->address = $address;
-		$this->dispatcher = $dispatcher;
 	}
 
 	/**
-	  * Thread starter
+	  * Run thread
 	  *
 	  */
 	function run(){
 
-		if(!$socket = stream_socket_server("udp://{$this->address}", $errno, $errstr, STREAM_SERVER_BIND)){
+		// move bind address locally
+		$bind = $this->address;
+		unset($this->address);
+
+		if(!$socket = stream_socket_server("udp://{$bind}", $errno, $errstr, STREAM_SERVER_BIND)){
 			print "Could not listen on $address\n";
 			return false;
 		}
@@ -36,12 +34,21 @@ Class Listener extends Worker{
 		socket_set_blocking($socket, 0);
 		while(true){
 
-			usleep(1000);
-			if(!$socket) continue;
-
-			if($message = $this->read($this->address, $socket)){
-				$dispatcher->receive($message);
+			if(!$socket){
+				print "No socket";
+				continue;
 			}
+
+			if($message = $this->read($bind, $socket)){
+
+				// add network info to the received message
+				list($bind_ip, $bind_port) = explode($bind);
+				$message['to_ip'] = $bind_ip;
+				$message['to_port'] = $bind_port;
+
+				$this[] = $message;
+			}
+			usleep(1000);
 		}
 	}
 
@@ -63,7 +70,6 @@ Class Listener extends Worker{
 
 			// peer
 			$peer = explode(':', $peer);
-print $pkt;
 
 			// Load SIPMessage class based on this packet
 			return array(

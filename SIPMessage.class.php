@@ -51,7 +51,7 @@ Class SIPMessage{
 	  * 
 	  * @author Leo Brown
 	  */
-	function SIPMessage($payload=false, $source_ip=false, $source_port=false, $dest_ip=false, $dest_port=false){
+	function __construct($payload=false, $source_ip=false, $source_port=false, $dest_ip=false, $dest_port=false){
 		$this->from_ip = $source_ip;
 		$this->from_port = $source_port;
 		$this->to_ip = $dest_ip;

@@ -27,7 +27,7 @@ Class Call extends Worker{
 	function run(){
 		while(true){
 			print "Call ". $this->getThreadId() ." Packets = " . count($this->packets) ."\n";
-			sleep(5);
+			sleep(1);
 		}
 	}
 
@@ -36,7 +36,7 @@ Class Call extends Worker{
 	  *
 	  * @author Leo Brown
 	  */
-	function Call($invite){
+	function __construct($invite){
 		$this->receive($invite);
 	}
 
