@@ -2,11 +2,10 @@
 require __DIR__.'/Server.class.php';
 
 /**
-  * Creates a server, and dispatches inbound/outbound requests to/from
-  * the server.
-  *  - 
+  * Binds to a socket, and absorbs messages on it
+  * Also sends mesages to the network
   */
-Class Listener extends Worker{
+Class Socket extends Worker{
 
 	/**
 	  * Thread starter

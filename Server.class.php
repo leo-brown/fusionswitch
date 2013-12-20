@@ -3,31 +3,31 @@ require_once __DIR__.'/Call.class.php';
 require_once __DIR__.'/SIPMessage.class.php';
 /**
   * Creates a server.
-  *  - Constructed with array of listener Stackables
-  *  - Iterates listeners picking off new packets
+  *  - Constructed with array of Socket workers
+  *  - Iterates Sockets picking off new packets
   *  - Converts packets to SIPMessage object format
   *  - Assigns packet to relevant Call, or creates new Call
   */
 Class Server{
 
-	public $listeners = array();
+	public $sockets = array();
 	public $packet_count = 0;
 
 	/**
 	  * Run the server, getting new packets and processing them.
 	  * 
 	  */
-	function __construct($listeners){
-		$this->listeners = $listeners;
+	function __construct(&$sockets){
+		$this->sockets = $sockets;
 
 		$calls = array();
 		while(1){
 
-			// iterate listeners to see if there are any new data
-                        foreach($this->listeners as $address => $listener){
+			// iterate sockets to see if there are any new data
+                        foreach($this->sockets as $address => $socket){
 
 				// must have a packet for processing
-				if(!$packet = $listener->shift()) continue;
+				if(!$packet = $socket->shift()) continue;
 
 				// load packet into message object
 				$message = $this->load($packet);
@@ -42,14 +42,18 @@ Class Server{
 				$this->packet_count++;
                         }
 
+			// iterate calls seeing if they need any action
 			foreach($calls as &$call){
 				if('SIPMessage' == @get_class($call->target_leg)){
 //					$call->target_leg = $this->createCallLeg($call->target_leg, $calls);
 				}
 			}
 
-			// Sleep for a while before retrying the listeners
-			usleep(1000);
+			// process outbound queue
+			// stream_socket_sendto($socket, $content, 0, $peer);
+
+			// Sleep for a while before retrying the sockets
+			usleep(10000);
                 }
 	}
 
@@ -100,7 +104,6 @@ Class Server{
 **/
 		// if we have a Call by this ID, update the Call
 		// otherwise, create a new call based on this message
-		// stream_socket_sendto($socket, date("D M j H:i:s Y\r\n"), 0, $peer);
 	}
 
 	/**
