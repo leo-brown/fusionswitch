@@ -30,7 +30,5 @@ Class Dispatcher{
 
 		// create a server
 		$this->server = new Server($this->listeners);
-		$this->server->start();
-
 	}
 }

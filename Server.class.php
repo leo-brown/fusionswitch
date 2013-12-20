@@ -8,24 +8,18 @@ require_once __DIR__.'/SIPMessage.class.php';
   *  - Converts packets to SIPMessage object format
   *  - Assigns packet to relevant Call, or creates new Call
   */
-Class Server extends Worker{
+Class Server{
 
 	public $listeners = array();
 	public $packet_count = 0;
 
 	/**
-	  *
-	  *
-	  */
-	function __construct($listeners){
-		$this->listeners = $listeners;
-	}
-
-	/**
 	  * Run the server, getting new packets and processing them.
 	  * 
 	  */
-	function run(){
+	function __construct($listeners){
+		$this->listeners = $listeners;
+
 		$calls = array();
 		while(1){
 
@@ -49,7 +43,7 @@ Class Server extends Worker{
                         }
 
 			foreach($calls as &$call){
-				if('SIPMessage' == get_class($call->target_leg)){
+				if('SIPMessage' == @get_class($call->target_leg)){
 //					$call->target_leg = $this->createCallLeg($call->target_leg, $calls);
 				}
 			}
@@ -69,7 +63,7 @@ Class Server extends Worker{
 			$call_id = md5(rand(0,9999999999999));
 			$message->setCallId($call_id);
 		}
-		$call = new Call($message, $server);
+		$call = new Call($message, $this);
 		$calls[$call_id] = $call;
 		return $call;
 	}
@@ -82,7 +76,7 @@ Class Server extends Worker{
 	function process($message, &$calls){
 
 		// add message if needed
-		if($calls[$message->call_id]){
+		if(@$calls[$message->call_id]){
 			$calls[$message->call_id]->receive($message);
 			if($calls[$message->call_id]->state == 5){
 				print "Clearing dead call {$message->call_id}\n";
@@ -90,10 +84,11 @@ Class Server extends Worker{
 			}
 		}
 		else{
-			$call = new Call($message, $server);
+			$call = new Call($message, $this);
 			$calls[$message->call_id] = $call;
 		}
 
+/**
 		print "[{$this->packet_count}] {$message->from_ip}:{$message->from_port} -> {$message->to_ip}:{$message->to_port}\n";
 
 		if($message->verb){
@@ -102,7 +97,7 @@ Class Server extends Worker{
 		else{
 			print "[$message->call_id] {$message->code} {$message->status}\n";
 		}
-
+**/
 		// if we have a Call by this ID, update the Call
 		// otherwise, create a new call based on this message
 		// stream_socket_sendto($socket, date("D M j H:i:s Y\r\n"), 0, $peer);
@@ -126,5 +121,24 @@ Class Server extends Worker{
 		);
 	
 		return $msg;
+	}
+
+	/**
+	  * Determines routing info for this call
+	  * linking it to a target leg or legs. 
+	  *
+	  */
+	function route($invite, $call){
+
+		// routing is based on FROM peer and TO user
+		// the TO peer and FROM user are metadata
+		$from_peer = $invite->getFrom();
+		$to_user   = $invite->getTo();
+
+print " --> Routing call $from_peer to $to_user\n";
+
+		$msg = new SIPMessage();
+		$msg->setFrom('abcd@example.com');
+		$msg->setTo('12345@test.com');
 	}
 }

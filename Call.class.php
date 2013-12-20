@@ -1,4 +1,4 @@
-<?php
+`<?php
 /**
   *
   * A call begins with a SIP Packet which has started the call
@@ -8,8 +8,6 @@ Class Call{
 
 	// Array of all packets sent/received on the call leg
 	private $packets = array();
-
-	public $target_leg = false;
 
 	// Server object
 	private $server;
@@ -60,7 +58,7 @@ Class Call{
 					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Call::STATE_ROUTING;
 				}
-				$this->route();
+				$this->server->route($packet, $this);
 			break;
 
 			// Handle BYE message
@@ -71,18 +69,6 @@ Class Call{
 				}
 			break;
 		}	
-	}
-
-	/**
-	  * Routes this call leg to another leg
-	  *
-	  *
-	  */
-	function route(){
-		$msg = new SIPMessage();
-		$msg->setFrom('abcd@example.com');
-		$msg->setTo('12345@test.com');
-		$newLeg = $this->target_leg = $msg;
 	}
 
 	/**
