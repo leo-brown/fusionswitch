@@ -6,8 +6,13 @@
   */
 Class Call{
 
-	// Array of all packets sent/received on the call
+	// Array of all packets sent/received on the call leg
 	private $packets = array();
+
+	public $target_leg = false;
+
+	// Server object
+	private $server;
 
 	// Call state - INIT, ROUTING, RINGING, ANSWERED, CLEARED
 	const STATE_INIT = 0;
@@ -33,7 +38,8 @@ Class Call{
 	  *
 	  * @author Leo Brown
 	  */
-	function __construct($invite){
+	function __construct($invite, &$server){
+		$this->server = &$server;
 		$this->receive($invite);
 	}
 
@@ -54,6 +60,7 @@ Class Call{
 					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Call::STATE_ROUTING;
 				}
+				$this->route();
 			break;
 
 			// Handle BYE message
@@ -64,6 +71,18 @@ Class Call{
 				}
 			break;
 		}	
+	}
+
+	/**
+	  * Routes this call leg to another leg
+	  *
+	  *
+	  */
+	function route(){
+		$msg = new SIPMessage();
+		$msg->setFrom('abcd@example.com');
+		$msg->setTo('12345@test.com');
+		$newLeg = $this->target_leg = $msg;
 	}
 
 	/**

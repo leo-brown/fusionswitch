@@ -1,11 +1,12 @@
 <?php
 require_once __DIR__.'/Call.class.php';
 require_once __DIR__.'/SIPMessage.class.php';
-
 /**
   * Creates a server.
-  *  - Receives new SIPMessage Objects
-  *  - 
+  *  - Constructed with array of listener Stackables
+  *  - Iterates listeners picking off new packets
+  *  - Converts packets to SIPMessage object format
+  *  - Assigns packet to relevant Call, or creates new Call
   */
 Class Server extends Worker{
 
@@ -27,19 +28,50 @@ Class Server extends Worker{
 	function run(){
 		$calls = array();
 		while(1){
-			usleep(1000);
-                        foreach($this->listeners as $address => $listener){
-				if($packet = $listener->shift()){
-					$message = $this->load($packet);
-					list($ip, $port) = explode(':', $address);
-					$message->to_ip=$ip;
-					$message->to_port=$port;
-					$this->process($message, $calls);
-					$this->packet_count++;
-				}
-                        }
-                }
 
+			// iterate listeners to see if there are any new data
+                        foreach($this->listeners as $address => $listener){
+
+				// must have a packet for processing
+				if(!$packet = $listener->shift()) continue;
+
+				// load packet into message object
+				$message = $this->load($packet);
+
+				// add to_ip/to_port
+				list($ip, $port) = explode(':', $address);
+				$message->to_ip=$ip;
+				$message->to_port=$port;
+
+				// process into SIPMessage object
+				$this->process($message, $calls);
+				$this->packet_count++;
+                        }
+
+			foreach($calls as &$call){
+				if('SIPMessage' == get_class($call->target_leg)){
+//					$call->target_leg = $this->createCallLeg($call->target_leg, $calls);
+				}
+			}
+
+			// Sleep for a while before retrying the listeners
+			usleep(1000);
+                }
+	}
+
+	/**
+	  * Creates a new call optionally autogenerating Call ID
+	  * 
+	  * @author Leo Brown
+	  */
+	function createCallLeg($message, &$calls){
+		if(!$call_id = $message->getCallId()){
+			$call_id = md5(rand(0,9999999999999));
+			$message->setCallId($call_id);
+		}
+		$call = new Call($message, $server);
+		$calls[$call_id] = $call;
+		return $call;
 	}
 
 	/**
@@ -58,7 +90,7 @@ Class Server extends Worker{
 			}
 		}
 		else{
-			$call = new Call($message);
+			$call = new Call($message, $server);
 			$calls[$message->call_id] = $call;
 		}
 
@@ -77,8 +109,9 @@ Class Server extends Worker{
 	}
 
 	/**
-	  *
-	  *
+	  * Loads a SIP payload array into a SIPMessage object
+	  * @author Leo Brown
+	  * @param Array $message SIP Payload (data, from_ip, from_port, to_ip, to_port)
 	  */
 	function load($message){
 

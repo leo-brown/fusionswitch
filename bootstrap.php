@@ -23,6 +23,7 @@ if(!$settings = getSettings($config_file)){
 // Some immutable settings for the system
 set_time_limit(0);
 error_reporting(E_ALL);
+ini_set('display_errors',1);
 
 // setting global options based on settings
 date_default_timezone_set($settings['timezone']);
