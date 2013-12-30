@@ -6,7 +6,9 @@ require_once __DIR__.'/SIPMessage.class.php';
   *  - Constructed with array of Socket workers
   *  - Iterates Sockets picking off new packets
   *  - Converts packets to SIPMessage object format
-  *  - Assigns packet to relevant Call, or creates new Call
+  *  - Assigns packet to relevant Channel, or creates new Channel
+  *  - Loads Routers for routing calls
+  *  - Bridges channels together
   */
 Class Server{
 
@@ -58,16 +60,16 @@ Class Server{
 	}
 
 	/**
-	  * Creates a new call optionally autogenerating Call ID
+	  * Creates a new channel optionally autogenerating Call ID
 	  * 
 	  * @author Leo Brown
 	  */
-	function createCallLeg($message, &$calls){
+	function createChannel($message, &$calls){
 		if(!$call_id = $message->getCallId()){
 			$call_id = md5(rand(0,9999999999999));
 			$message->setCallId($call_id);
 		}
-		$call = new Call($message, $this);
+		$call = new Channel($message, $this);
 		$calls[$call_id] = $call;
 		return $call;
 	}
@@ -75,7 +77,7 @@ Class Server{
 	/**
 	  * Processes a new packet
 	  *  - Receives SIPMessage packet
-	  *  - Assigns to a call or creates a new call
+	  *  - Assigns to a call or creates a new channel
 	  */
 	function process($message, &$calls){
 
@@ -88,7 +90,7 @@ Class Server{
 			}
 		}
 		else{
-			$call = new Call($message, $this);
+			$call = new Channel($message, $this);
 			$calls[$message->call_id] = $call;
 		}
 
@@ -103,7 +105,7 @@ Class Server{
 		}
 **/
 		// if we have a Call by this ID, update the Call
-		// otherwise, create a new call based on this message
+		// otherwise, create a new channel based on this message
 	}
 
 	/**
