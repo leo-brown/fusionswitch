@@ -2,7 +2,7 @@
 require_once __DIR__.'/SDP.class.php';
 
 /**
-  * 
+  * This class provides encoding/decoding processes for SIP Messages.
   * $type INVITE, ACK, CANCEL, OPTIONS, BYE, REFER, SUBSCRIBE, NOTIFY, INFO
   *
   */

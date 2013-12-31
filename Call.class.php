@@ -2,9 +2,9 @@
 require_once __DIR__.'/Channel.class.php';
 
 /**
-  *
-  * A call begins with a SIP Packet which has started the call
-  *
+  * Call Class
+  * A call is a link between an inbound channel and one or more outbound channels
+  * @author Leo Brown
   */
 Class Call{
 
@@ -21,8 +21,8 @@ Class Call{
 	  * @author Leo Brown
 	  */
 	function __construct($inbound_channel, $outbound_channels=array(), &$server){
-		$this->server = &$server;
-		$this->inbound = $inbound_channel;
+		$this->server   = &$server;
+		$this->inbound  = $inbound_channel;
 		$this->outbound = (array) $outbound_channels;
 
 		print "Routing channel $this->inbound to channels ".implode(' ', $this->outbound)."\n";

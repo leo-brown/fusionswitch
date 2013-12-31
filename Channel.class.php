@@ -1,24 +1,25 @@
 <?php
 /**
-  *
   * A channel begins with a SIP Packet which has started the channel
-  *
+  * This class simply serves as a log as inbound/outbound packets, and the state of the channel
+  * The channel does not have actual intelligence to route and communicate, the server
+  * manages this and logs the activity as part of the channel.
   */
 Class Channel{
 
-	// Array of all packets sent/received on the channel
-	private $packets = array();
+	// Arrays of all packets sent/received on the channel
+	private $packets_in = array();
+	private $packets_out = array();
 
 	// Server object
 	private $server;
 
-	// Channel state - INIT, ROUTING, RINGING, ANSWERED, CLEARED
-	const STATE_INIT       = 0;
-	const STATE_ROUTING    = 1;
-	const STATE_CONNECTING = 2;
-	const STATE_ACCEPTED   = 3;
+	// Channel state - INIT, ROUTING, CONNECTING, RINGING, CONNECTED, CLEARED
+	const STATE_INIT       = 1;
+	const STATE_ROUTING    = 2;
+	const STATE_CONNECTING = 3;
 	const STATE_RINGING    = 4;
-	const STATE_ANSWERED   = 5;
+	const STATE_CONNECTED  = 5;
 	const STATE_CLEARED    = 6;
 
 	// State
@@ -47,7 +48,7 @@ Class Channel{
 	function receive($packet){
 
 		// store packet to the log
-		$this->packets[] = $packet;
+		$this->packets_in[microtime()] = $packet;
 
 		// process packet based on state and packet type
 		switch($packet->verb){
@@ -65,17 +66,18 @@ Class Channel{
 
 			// Handle BYE message
 			case 'BYE': switch($this->state){
-				case Channel::STATE_ACCEPTED:
-				case Channel::STATE_RINGING:
-				case Channel::STATE_ANSWERED:
-				case Channel::STATE_CLEARED:
 				case Channel::STATE_ROUTING:
 				case Channel::STATE_CONNECTING:
+				case Channel::STATE_RINGING:
+				case Channel::STATE_CONNECTED:
 					$this->logMessage('Channel Teardown',
 						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
 						"To: ".$packet->getToNumber()."@".$packet->getToDomain()
 					);
 					$this->setState(Channel::STATE_CLEARED);
+				break;
+				case Channel::STATE_CLEARED:
+					// Got duplicate BYE signal
 				break;
 			} break;
 		}	
@@ -86,9 +88,9 @@ Class Channel{
 	  * @author Leo Brown
 	  */
 	public function getLastInvite(){
-		$item = end($this->packets);
+		$item = end($this->packets_in);
 		do if($item->verb == 'INVITE') return $item;
-		while ($item = prev($this->packets));
+		while ($item = prev($this->packets_in));
 	}
 
 	/**

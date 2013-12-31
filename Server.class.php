@@ -56,7 +56,7 @@ Class Server{
 						$this->route($id);
 					break;
 
-					// linked to a channel, no action required
+					// linked to a channel, ask the Call to take any action
 					case Channel::STATE_CONNECTING:
 					break;
 
@@ -124,7 +124,7 @@ Class Server{
 	  */
 	function route($source_channel_id){
 
-		// We need to route a channel ID
+		// We need to route a channel by ID
 		// Therefore we get the invite from that channel and use it to create a new invite
 		// and assign that to a channel
 		$invite = $this->channels[$source_channel_id]->getLastInvite();
@@ -134,15 +134,20 @@ Class Server{
 		$from_peer = $invite->getFromDomain();
 		$to_user   = $invite->getToNumber();
 
+// During development we are doing static routing
+// So all new calls will go to a testing number
 print " --> Routing call from peer $from_peer to number $to_user\n";
 
 		// Update channel state
 		$this->channels[$source_channel_id]->setState(Channel::STATE_CONNECTING);
 
+$from = '441273000000@fusionswitch.net';
+$to = '442031379160@in.netfuse.org';
+
 		// create a linked outbound channel
 		$msg = new SIPMessage();
-		$msg->setFrom('abcd@example.com');
-		$msg->setTo('12345@test.com');
+		$msg->setFrom($from);
+		$msg->setTo($to);
 
 		// get the channel ID
 		$dest_channel_id = $this->createChannel($msg);
