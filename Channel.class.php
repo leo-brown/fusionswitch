@@ -13,15 +13,17 @@ Class Channel{
 	private $server;
 
 	// Channel state - INIT, ROUTING, RINGING, ANSWERED, CLEARED
-	const STATE_INIT = 0;
-	const STATE_ROUTING = 1;
-	const STATE_ACCEPTED = 2;
-	const STATE_RINGING = 3;
-	const STATE_ANSWERED = 4;
-	const STATE_CLEARED = 5;
+	const STATE_INIT       = 0;
+	const STATE_ROUTING    = 1;
+	const STATE_CONNECTING = 2;
+	const STATE_ACCEPTED   = 3;
+	const STATE_RINGING    = 4;
+	const STATE_ANSWERED   = 5;
+	const STATE_CLEARED    = 6;
 
 	// State
-	private $state = 0;
+	private $state = false;
+	private $previous_state = false;
 
 	// State changed since last check
 	private $state_changed = false;
@@ -33,6 +35,7 @@ Class Channel{
 	  */
 	function __construct($invite, &$server){
 		$this->server = &$server;
+		$this->setState(Channel::STATE_INIT);
 		$this->receive($invite);
 	}
 
@@ -56,8 +59,7 @@ Class Channel{
 						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
 						"To: ".$packet->getToNumber()."@".$packet->getToDomain()
 					);
-					$this->state = Channel::STATE_ROUTING;
-					$this->state_changed = true;
+					$this->setState(Channel::STATE_ROUTING);
 				break;
 			} break;
 
@@ -72,8 +74,7 @@ Class Channel{
 						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
 						"To: ".$packet->getToNumber()."@".$packet->getToDomain()
 					);
-					$this->state = Channel::STATE_CLEARED;
-					$this->state_changed = true;
+					$this->setState(Channel::STATE_CLEARED);
 				break;
 			} break;
 		}	
@@ -85,11 +86,18 @@ Class Channel{
 	  */
 	public function getLastInvite(){
 		$item = end($this->packets);
-		do {
-			if($item->verb == 'INVITE') return $item;
-		}
-		while ($item=prev($this->packets));
-		return false;
+		do if($item->verb == 'INVITE') return $item;
+		while ($item = prev($this->packets));
+	}
+
+	/**
+	  * Sets channel state
+	  * @author Leo Brown
+	  */
+	function setState($newState){
+		$this->previous_state = $this->state;
+		$this->state = $newState;
+		$this->state_changed = true;
 	}
 
 	/**

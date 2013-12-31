@@ -55,6 +55,10 @@ Class Server{
 					case Channel::STATE_ROUTING:
 						$this->route($id);
 					break;
+
+					// linked to a channel, no action required
+					case Channel::STATE_CONNECTING:
+					break;
 				}
 			}
 
@@ -129,6 +133,9 @@ Class Server{
 		$to_user   = $invite->getToNumber();
 
 print " --> Routing call from peer $from_peer to number $to_user\n";
+
+		// Update channel state
+		$this->channels[$channel_id]->setState(Channel::STATE_CONNECTING);
 
 		$msg = new SIPMessage();
 		$msg->setFrom('abcd@example.com');
