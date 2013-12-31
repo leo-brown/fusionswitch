@@ -80,6 +80,19 @@ Class Channel{
 	}
 
 	/**
+	  * Gets most recent INVITE packet
+	  * @author Leo Brown
+	  */
+	public function getLastInvite(){
+		$item = end($this->packets);
+		do {
+			if($item->verb == 'INVITE') return $item;
+		}
+		while ($item=prev($this->packets));
+		return false;
+	}
+
+	/**
 	  * Gets current channel state
 	  * @author Leo Brown
 	  */

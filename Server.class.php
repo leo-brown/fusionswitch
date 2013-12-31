@@ -44,7 +44,7 @@ Class Server{
                         }
 
 			// iterate calls seeing if they changed state
-			foreach($this->channels as &$channel){
+			foreach($this->channels as $id=>&$channel){
 
 				// check state change
 				if($channel->getStateChanged())
@@ -53,8 +53,7 @@ Class Server{
 					// if we have a call awaiting routing, lets route it
 					// i.e. create new channel(s) and create a call
 					case Channel::STATE_ROUTING:
-						print "Routing call for channel\n";
-//						$this->createChannel($call);
+						$this->route($id);
 					break;
 				}
 			}
@@ -66,21 +65,6 @@ Class Server{
 			// default = 10000, or 1/100th of a second
 			usleep(10000);
                 }
-	}
-
-	/**
-	  * Creates a new channel optionally autogenerating Call ID
-	  * 
-	  * @author Leo Brown
-	  */
-	function createChannel($message){
-		if(!$call_id = $message->getCallId()){
-			$call_id = md5(uniqid(rand(), true));
-			$message->setCallId($call_id);
-		}
-		$channel = new Channel($message, $this);
-		$this->channels[$call_id] = $channel;
-		return $call_id;
 	}
 
 	/**
@@ -128,21 +112,41 @@ Class Server{
 	}
 
 	/**
-	  * Determines routing info for this call
+	  * Determines routing info for a channel, in turn creating a call
 	  * linking it to a target leg or legs. 
 	  *
 	  */
-	function route($invite, $call){
+	function route($channel_id){
+
+		// We need to route a channel ID
+		// Therefore we get the invite from that channel and use it to create a new invite
+		// and assign that to a channel
+		$invite = $this->channels[$channel_id]->getLastInvite();
 
 		// routing is based on FROM peer and TO user
 		// the TO peer and FROM user are metadata
 		$from_peer = $invite->getFromDomain();
 		$to_user   = $invite->getToNumber();
 
-print " --> Routing call $from_peer to $to_user\n";
+print " --> Routing call from peer $from_peer to number $to_user\n";
 
 		$msg = new SIPMessage();
 		$msg->setFrom('abcd@example.com');
 		$msg->setTo('12345@test.com');
+	}
+
+	/**
+	  * Creates a new channel optionally autogenerating Call ID
+	  * 
+	  * @author Leo Brown
+	  */
+	function createChannel($message){
+		if(!$call_id = $message->getCallId()){
+			$call_id = md5(uniqid(rand(), true));
+			$message->setCallId($call_id);
+		}
+		$channel = new Channel($message, $this);
+		$this->channels[$call_id] = $channel;
+		return $call_id;
 	}
 }
