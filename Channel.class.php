@@ -70,6 +70,7 @@ Class Channel{
 				case Channel::STATE_ANSWERED:
 				case Channel::STATE_CLEARED:
 				case Channel::STATE_ROUTING:
+				case Channel::STATE_CONNECTING:
 					$this->logMessage('Channel Teardown',
 						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
 						"To: ".$packet->getToNumber()."@".$packet->getToDomain()

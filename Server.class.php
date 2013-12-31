@@ -59,6 +59,13 @@ Class Server{
 					// linked to a channel, no action required
 					case Channel::STATE_CONNECTING:
 					break;
+
+					// if our channel is now cleared down, remove it from memory
+					case Channel::STATE_CLEARED:
+						print "Removing cleared channel {$id}\n";
+						unset($this->channels[$id]);
+					break;
+
 				}
 			}
 
@@ -78,21 +85,16 @@ Class Server{
 	  */
 	function process($message){
 
-		// add message if needed
-		if(@$this->channels[$message->call_id]){
-			$this->channels[$message->call_id]->receive($message);
-			if($this->channels[$message->call_id]->getState(false) == Channel::STATE_CLEARED){
-				print "Clearing dead call {$message->call_id}\n";
-				unset($this->channels[$message->call_id]);
-			}
+		// if we have a Channel by this ID, update the channel with the new packet
+		$call_id = $message->getCallId();
+		if(@$this->channels[$call_id]){
+			$this->channels[$call_id]->receive($message);
 		}
+		// otherwise, create a new channel based on this message
 		else{
 			$call = new Channel($message, $this);
-			$this->channels[$message->call_id] = $call;
+			$this->channels[$call_id] = $call;
 		}
-
-		// if we have a Call by this ID, update the Call
-		// otherwise, create a new channel based on this message
 	}
 
 	/**
@@ -120,12 +122,12 @@ Class Server{
 	  * linking it to a target leg or legs. 
 	  *
 	  */
-	function route($channel_id){
+	function route($source_channel_id){
 
 		// We need to route a channel ID
 		// Therefore we get the invite from that channel and use it to create a new invite
 		// and assign that to a channel
-		$invite = $this->channels[$channel_id]->getLastInvite();
+		$invite = $this->channels[$source_channel_id]->getLastInvite();
 
 		// routing is based on FROM peer and TO user
 		// the TO peer and FROM user are metadata
@@ -135,11 +137,18 @@ Class Server{
 print " --> Routing call from peer $from_peer to number $to_user\n";
 
 		// Update channel state
-		$this->channels[$channel_id]->setState(Channel::STATE_CONNECTING);
+		$this->channels[$source_channel_id]->setState(Channel::STATE_CONNECTING);
 
+		// create a linked outbound channel
 		$msg = new SIPMessage();
 		$msg->setFrom('abcd@example.com');
 		$msg->setTo('12345@test.com');
+
+		// get the channel ID
+		$dest_channel_id = $this->createChannel($msg);
+
+		// create a call
+		$this->calls[] = new Call($source_channel_id, $dest_channel_id, $this);
 	}
 
 	/**

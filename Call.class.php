@@ -22,7 +22,9 @@ Class Call{
 	  */
 	function __construct($inbound_channel, $outbound_channels=array(), &$server){
 		$this->server = &$server;
-		$this->inbound = &$inbound_channel;
-		$this->outbound = &$outbound_channels;
+		$this->inbound = $inbound_channel;
+		$this->outbound = (array) $outbound_channels;
+
+		print "Routing channel $this->inbound to channels ".implode(' ', $this->outbound)."\n";
 	}
 }

@@ -26,7 +26,7 @@ Class SIPMessage{
 	public $to_port;
 	
 	// Core SIP parameters
-	public $call_id;
+	private $call_id;
 	private $max_forwards;
 	private $from_string;
 	private $from_name;
@@ -253,11 +253,20 @@ Class SIPMessage{
 	}
 
 	/**
+	  * Get call ID
+	  *
+	  * @author Leo Brown
+	  */
+	public function getCallId(){
+		return $this->call_id;
+	}
+
+	/**
 	  *
 	  *
 	  * @author Leo Brown
 	  */
-	private function setCallId($call_id){
+	public function setCallId($call_id){
 		$this->call_id = trim($call_id);
 	}
 
