@@ -13,6 +13,8 @@ require_once __DIR__.'/SIPMessage.class.php';
 Class Server{
 
 	public $sockets = array();
+	public $channels = array();
+	public $calls = array();
 
 	/**
 	  * Run the server, getting new packets and processing them.
@@ -21,7 +23,6 @@ Class Server{
 	function __construct(&$sockets){
 		$this->sockets = $sockets;
 
-		$calls = array();
 		while(1){
 
 			// iterate sockets to see if there are any new data
@@ -39,13 +40,22 @@ Class Server{
 				$message->to_port=$port;
 
 				// process into SIPMessage object
-				$this->process($message, $calls);
+				$this->process($message);
                         }
 
-			// iterate calls seeing if they need any action
-			foreach($calls as &$call){
-				if('SIPMessage' == @get_class($call->target_leg)){
-//					$call->target_leg = $this->createCallLeg($call->target_leg, $calls);
+			// iterate calls seeing if they changed state
+			foreach($this->channels as &$channel){
+
+				// check state change
+				if($channel->getStateChanged())
+				switch($channel->getState()){
+
+					// if we have a call awaiting routing, lets route it
+					// i.e. create new channel(s) and create a call
+					case Channel::STATE_ROUTING:
+						print "Routing call for channel\n";
+//						$this->createChannel($call);
+					break;
 				}
 			}
 
@@ -63,14 +73,14 @@ Class Server{
 	  * 
 	  * @author Leo Brown
 	  */
-	function createChannel($message, &$calls){
+	function createChannel($message){
 		if(!$call_id = $message->getCallId()){
-			$call_id = md5(rand(0,9999999999999));
+			$call_id = md5(uniqid(rand(), true));
 			$message->setCallId($call_id);
 		}
-		$call = new Channel($message, $this);
-		$calls[$call_id] = $call;
-		return $call;
+		$channel = new Channel($message, $this);
+		$this->channels[$call_id] = $channel;
+		return $call_id;
 	}
 
 	/**
@@ -78,19 +88,19 @@ Class Server{
 	  *  - Receives SIPMessage packet
 	  *  - Assigns to a call or creates a new channel
 	  */
-	function process($message, &$calls){
+	function process($message){
 
 		// add message if needed
-		if(@$calls[$message->call_id]){
-			$calls[$message->call_id]->receive($message);
-			if($calls[$message->call_id]->state == 5){
+		if(@$this->channels[$message->call_id]){
+			$this->channels[$message->call_id]->receive($message);
+			if($this->channels[$message->call_id]->getState(false) == Channel::STATE_CLEARED){
 				print "Clearing dead call {$message->call_id}\n";
-				unset($calls[$message->call_id]);
+				unset($this->channels[$message->call_id]);
 			}
 		}
 		else{
 			$call = new Channel($message, $this);
-			$calls[$message->call_id] = $call;
+			$this->channels[$message->call_id] = $call;
 		}
 
 		// if we have a Call by this ID, update the Call

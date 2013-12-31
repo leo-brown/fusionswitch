@@ -20,7 +20,11 @@ Class Channel{
 	const STATE_ANSWERED = 4;
 	const STATE_CLEARED = 5;
 
-	public $state = 0;
+	// State
+	private $state = 0;
+
+	// State changed since last check
+	private $state_changed = false;
 
 	/**
 	  * Starts a new channel based on an INVITE
@@ -49,6 +53,7 @@ Class Channel{
 				case Channel::STATE_INIT:
 					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Channel::STATE_ROUTING;
+					$this->state_changed = true;
 				break;
 			} break;
 
@@ -61,9 +66,29 @@ Class Channel{
 				case Channel::STATE_ROUTING:
 					$this->logMessage('Channel Teardown', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Channel::STATE_CLEARED;
+					$this->state_changed = true;
 				break;
 			} break;
 		}	
+	}
+
+	/**
+	  * Gets current channel state
+	  * @author Leo Brown
+	  */
+	function getState($markRead=true){
+		if($markRead){
+			$this->state_changed = false;
+		}
+		return $this->state;
+	}
+
+	/**
+	  * Gets where channel state has changed since last check
+	  * @author Leo Brown
+	  */
+	function getStateChanged(){
+		return $this->state_changed;
 	}
 
 	/**
