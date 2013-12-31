@@ -136,8 +136,8 @@ Class Server{
 
 		// routing is based on FROM peer and TO user
 		// the TO peer and FROM user are metadata
-		$from_peer = $invite->getFrom();
-		$to_user   = $invite->getTo();
+		$from_peer = $invite->getFromDomain();
+		$to_user   = $invite->getToNumber();
 
 print " --> Routing call $from_peer to $to_user\n";
 

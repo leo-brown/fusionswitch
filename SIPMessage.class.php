@@ -28,8 +28,16 @@ Class SIPMessage{
 	// Core SIP parameters
 	public $call_id;
 	private $max_forwards;
-	private $from;
-	private $to;
+	private $from_string;
+	private $from_name;
+	private $from_number;
+	private $from_domain;
+	private $from_tag;
+	private $to_string;
+	private $to_name;
+	private $to_number;
+	private $to_domain;
+	private $to_tag;
 	private $via;
 	private $record_route;
 	private $contact;
@@ -201,7 +209,18 @@ Class SIPMessage{
 	  * @author Leo Brown
 	  */
 	public function setFrom($from){
-		$this->from = trim($from);
+
+		// split to string
+		$pattern = '/(\"(?P<name>.*?)\")?.*<sip:(?P<number>.*?)@(?P<domain>.*?)>(;tag=(?P<tag>.*))?/';
+		$matches=array();
+		preg_match($pattern, trim($from), $matches);
+
+		// set as vars
+		$this->from_string = trim($from);
+		$this->from_name = trim(@$matches['name']);
+		$this->from_number = trim(@$matches['number']);
+		$this->from_domain = trim(@$matches['domain']);
+		$this->from_tag = trim(@$matches['tag']);
 	}
 
 	/**
@@ -210,7 +229,18 @@ Class SIPMessage{
 	  * @author Leo Brown
 	  */
 	public function setTo($to){
-		$this->to = trim($to);
+
+		// split to string
+		$pattern = '/(\"(?P<name>.*?)\")?.*<sip:(?P<number>.*?)@(?P<domain>.*?)>(;tag=(?P<tag>.*))?/';
+		$matches=array();
+		preg_match($pattern, trim($to), $matches);
+
+		// set as vars
+		$this->to_string = trim($to);
+		$this->to_name = trim(@$matches['name']);
+		$this->to_number = trim(@$matches['number']);
+		$this->to_domain = trim(@$matches['domain']);
+		$this->to_tag = trim(@$matches['tag']);
 	}
 
 	/**
@@ -295,12 +325,75 @@ Class SIPMessage{
 	}
 
 	/**
-	  * Gets TO
+	  * Gets TO Number
+	  *
+	  * @author Leo Brown
+	  */
+	public function getToNumber(){
+		return $this->to_number;
+	}
+
+	/**
+	  * Gets TO Domain
+	  *
+	  * @author Leo Brown
+	  */
+	public function getToDomain(){
+		return $this->to_domain;
+	}
+
+	/**
+	  * Gets TO Tag
+	  *
+	  * @author Leo Brown
+	  */
+	public function getToTag(){
+		return $this->to_tag;
+	}
+
+	/**
+	  * Gets TO Name
+	  *
+	  * @author Leo Brown
+	  */
+	public function getToName(){
+		return $this->to_name;
+	}
+
+	/**
+	  * Gets TO String
 	  *
 	  * @author Leo Brown
 	  */
 	public function getTo(){
-		return $this->to;
+		return $this->to_string;
+	}
+
+	/**
+	  * Gets From string
+	  *
+	  * @author Leo Brown
+	  */
+	public function getFromString(){
+		return $this->from_string;
+	}
+
+	/**
+	  * Gets From name
+	  *
+	  * @author Leo Brown
+	  */
+	public function getFromName(){
+		return $this->from_name;
+	}
+
+	/**
+	  * Gets From Number
+	  *
+	  * @author Leo Brown
+	  */
+	public function getFromNumber(){
+		return $this->from_number;
 	}
 
 	/**
@@ -308,7 +401,7 @@ Class SIPMessage{
 	  *
 	  * @author Leo Brown
 	  */
-	public function getFrom(){
-		return $this->from;
+	public function getFromDomain(){
+		return $this->from_domain;
 	}
 }

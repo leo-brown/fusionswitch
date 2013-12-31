@@ -51,7 +51,11 @@ Class Channel{
 
 			case 'INVITE': switch($this->state){
 				case Channel::STATE_INIT:
-					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
+					$this->logMessage(
+						'New INVITE',
+						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
+						"To: ".$packet->getToNumber()."@".$packet->getToDomain()
+					);
 					$this->state = Channel::STATE_ROUTING;
 					$this->state_changed = true;
 				break;
@@ -64,7 +68,10 @@ Class Channel{
 				case Channel::STATE_ANSWERED:
 				case Channel::STATE_CLEARED:
 				case Channel::STATE_ROUTING:
-					$this->logMessage('Channel Teardown', "From: ".$packet->getFrom()." To: ".$packet->getTo());
+					$this->logMessage('Channel Teardown',
+						"From: ".$packet->getFromNumber()."@".$packet->getFromDomain()." ".
+						"To: ".$packet->getToNumber()."@".$packet->getToDomain()
+					);
 					$this->state = Channel::STATE_CLEARED;
 					$this->state_changed = true;
 				break;
