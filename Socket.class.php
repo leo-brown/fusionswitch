@@ -7,6 +7,10 @@ require __DIR__.'/Server.class.php';
   */
 Class Socket extends Worker{
 
+	// Socket check frequency in microseconds (1000000 = 1 second)
+	// default = 20000, 1/50th of a second
+	private $checkFrequency=20000;
+
 	/**
 	  * Thread starter
 	  *
@@ -47,7 +51,7 @@ Class Socket extends Worker{
 
 				$this[] = $message;
 			}
-			usleep(10000);
+			usleep($this->checkFrequency);
 		}
 	}
 

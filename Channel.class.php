@@ -43,22 +43,26 @@ Class Channel{
 		$this->packets[] = $packet;
 
 		// process packet based on state and packet type
-		switch($this->state){
-			case Channel::STATE_INIT;
-				if('INVITE' == $packet->verb){
+		switch($packet->verb){
+
+			case 'INVITE': switch($this->state){
+				case Channel::STATE_INIT:
 					$this->logMessage('New INVITE', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Channel::STATE_ROUTING;
-				}
-				$this->server->route($packet, $this);
-			break;
+				break;
+			} break;
 
 			// Handle BYE message
-			case Channel::STATE_ROUTING:
-				if('BYE' == $packet->verb){
+			case 'BYE': switch($this->state){
+				case Channel::STATE_ACCEPTED:
+				case Channel::STATE_RINGING:
+				case Channel::STATE_ANSWERED:
+				case Channel::STATE_CLEARED:
+				case Channel::STATE_ROUTING:
 					$this->logMessage('Channel Teardown', "From: ".$packet->getFrom()." To: ".$packet->getTo());
 					$this->state = Channel::STATE_CLEARED;
-				}
-			break;
+				break;
+			} break;
 		}	
 	}
 

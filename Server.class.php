@@ -13,7 +13,6 @@ require_once __DIR__.'/SIPMessage.class.php';
 Class Server{
 
 	public $sockets = array();
-	public $packet_count = 0;
 
 	/**
 	  * Run the server, getting new packets and processing them.
@@ -41,7 +40,6 @@ Class Server{
 
 				// process into SIPMessage object
 				$this->process($message, $calls);
-				$this->packet_count++;
                         }
 
 			// iterate calls seeing if they need any action
@@ -54,7 +52,8 @@ Class Server{
 			// process outbound queue
 			// stream_socket_sendto($socket, $content, 0, $peer);
 
-			// Sleep for a while before retrying the sockets
+			// Sleep for a while before checking all processes, 1000000 = 1 second
+			// default = 10000, or 1/100th of a second
 			usleep(10000);
                 }
 	}
@@ -94,16 +93,6 @@ Class Server{
 			$calls[$message->call_id] = $call;
 		}
 
-/**
-		print "[{$this->packet_count}] {$message->from_ip}:{$message->from_port} -> {$message->to_ip}:{$message->to_port}\n";
-
-		if($message->verb){
-			print "[$message->call_id] {$message->verb} {$message->uri}\n";
-		}
-		else{
-			print "[$message->call_id] {$message->code} {$message->status}\n";
-		}
-**/
 		// if we have a Call by this ID, update the Call
 		// otherwise, create a new channel based on this message
 	}
