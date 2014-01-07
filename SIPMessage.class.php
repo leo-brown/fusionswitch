@@ -10,9 +10,10 @@ Class SIPMessage{
 
 	// Mandatory data
 	private $version = 'SIP/2.0';
+	private $sip_address_pattern = '/^((\"(?P<name>.*?)\")?.*<sip:)?(?P<number>.*?)@(?P<domain>.*?)(>)?(;tag=(?P<tag>.*))?$/';
 
 	// Request data
-	public $verb;
+	public $method;
 	public $uri;
 
 	// Response data
@@ -27,7 +28,7 @@ Class SIPMessage{
 	
 	// Core SIP parameters
 	private $call_id;
-	private $max_forwards;
+	private $max_forwards = 70;
 	private $from_string;
 	private $from_name;
 	private $from_number;
@@ -43,11 +44,11 @@ Class SIPMessage{
 	private $contact;
 	private $cseq;
 	private $server;
-	private $user_agent;
+	private $user_agent = 'Fusionswitch';
 	private $proxy_authorization;
 	private $date;
-	private $allow;
-	private $supported;
+	private $allow = array('INVITE', 'ACK', 'CANCEL', 'OPTIONS', 'BYE');
+	private $supported = array();
 	private $content_type;
 	private $content_length;
 
@@ -157,6 +158,47 @@ Class SIPMessage{
 		}
 	}
 
+
+	/**
+	  * Gets the entire packet as a string
+	  *
+	  * @author Leo Brown
+	  */
+	function getPayload(){
+
+		$lines = array();
+
+		// The initial request line
+		$lines[] = "{$this->method} sip:{$this->to_number}@{$this->to_domain} {$this->version}";
+
+		// Add via line with local adapter details
+// Get correct Via
+$lines[] = 'Via: '.$this->version.'/UDP 85.13.242.121:5060;branch=z9hG4bK0c80ff5b';
+		$lines[] = 'Max-Forwards: '.$this->max_forwards;
+		$lines[] = 'From: ' . $this->getFromString();
+		$lines[] = 'To: ' . $this->getToString();
+// determine correct contact
+$lines[] = 'Contact: <sip:101@85.13.242.121>';
+		$lines[] = 'Call-ID: ' . $this->getCallId();
+		$lines[] = 'CSeq: '. $this->cseq.' '.$this->verb;
+		$lines[] = 'User-Agent: '.$this->getUserAgent();
+		$lines[] = 'Date: '. date('d M Y H:i:s e');
+		$lines[] = 'Allow: '. implode(', ', $this->allow);
+		$lines[] = 'Supported: '. implode(' ,', $this->supported);
+
+$sdp = $this->getSDP();
+		$lines[] = 'Content-type: application/sdp';
+		$lines[] = 'Content-length: '.strlen($sdp);
+
+		// normalise linebreaks in payload
+		$payload = implode("\n", $lines)."\n\n";
+
+		// add SDP payload
+		$payload .= $sdp;
+
+		return $payload;
+	}
+
 	/**
 	  *
 	  *
@@ -169,7 +211,7 @@ Class SIPMessage{
 
 		// responses begin with version header
 		if($this->version == substr($line,0,$verlen)){
-			$this->verb = false;
+			$this->method = false;
 			$this->code = substr($line, $verlen + 1, 3);
 			$this->status = substr($line, $verlen + 5);
 			return true;
@@ -177,21 +219,41 @@ Class SIPMessage{
 
 		// we have a standard invite, options etc
 		if($this->version == substr($line,-$verlen)){
-			$verbLength = strpos($line,' ');
-			$this->verb = substr($line, 0, $verbLength);
-			$this->uri = substr($line, $verbLength + 1, -$verlen);
+			$methodLength = strpos($line,' ');
+			$this->setMethod(substr($line, 0, $methodLength));
+			$this->uri = substr($line, $methodLength + 1, -$verlen);
 		}
 
 		return false;
 	}
 
 	/**
-	  *
-	  *
+	  * Sets the Via: header
+	  * @param String $via Via header string
+	  * @return void
 	  * @author Leo Brown
 	  */
 	public function addVia($via){
 		$this->via[]=$via;
+	}
+
+	/**
+	  * Sets the method of this SIP packet
+	  * @param String $method Method name
+	  * @return void
+	  * @author Leo Brown
+	  */
+	public function setMethod($method){
+		$this->method = strtoupper(trim($method));
+	}
+
+	/**
+	  * Gets the method of this SIP packet
+	  * @return String method name
+	  * @author Leo Brown
+	  */
+	public function getMethod(){
+		return $this->method;
 	}
 
 	/**
@@ -211,9 +273,8 @@ Class SIPMessage{
 	public function setFrom($from){
 
 		// split to string
-		$pattern = '/(\"(?P<name>.*?)\")?.*<sip:(?P<number>.*?)@(?P<domain>.*?)>(;tag=(?P<tag>.*))?/';
 		$matches=array();
-		preg_match($pattern, trim($from), $matches);
+		preg_match($this->sip_address_pattern, trim($from), $matches);
 
 		// set as vars
 		$this->from_string = trim($from);
@@ -224,6 +285,42 @@ Class SIPMessage{
 	}
 
 	/**
+	  * Sets the name of the From user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setFromName($name){
+		$this->from_name = $name;
+	}
+
+	/**
+	  * Sets the number of the From user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setFromNumber($number){
+		$this->from_number = $number;
+	}
+
+	/**
+	  * Sets the domain of the From user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setFromDomain($domain){
+		$this->from_domain = $domain;
+	}
+
+	/**
+	  * Sets the tag of the From user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setFromTag($tag){
+		$this->from_tag = $tag;
+	}
+
+	/**
 	  *
 	  *
 	  * @author Leo Brown
@@ -231,9 +328,8 @@ Class SIPMessage{
 	public function setTo($to){
 
 		// split to string
-		$pattern = '/(\"(?P<name>.*?)\")?.*<sip:(?P<number>.*?)@(?P<domain>.*?)>(;tag=(?P<tag>.*))?/';
 		$matches=array();
-		preg_match($pattern, trim($to), $matches);
+		preg_match($this->sip_address_pattern, trim($to), $matches);
 
 		// set as vars
 		$this->to_string = trim($to);
@@ -241,6 +337,24 @@ Class SIPMessage{
 		$this->to_number = trim(@$matches['number']);
 		$this->to_domain = trim(@$matches['domain']);
 		$this->to_tag = trim(@$matches['tag']);
+	}
+
+	/**
+	  * Sets the number of the To user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setToNumber($number){
+		$this->to_number = $number;
+	}
+
+	/**
+	  * Sets the domain of the To user
+	  *
+	  * @author Leo Brown
+	  */
+	public function setToDomain($domain){
+		$this->to_domain = $domain;
 	}
 
 	/**
@@ -271,12 +385,21 @@ Class SIPMessage{
 	}
 
 	/**
-	  *
+	  * Get command sequence
 	  *
 	  * @author Leo Brown
 	  */
-	private function setCseq($cseq){
-		$this->cseq = trim($cseq);
+	public function getCseq(){
+		return $this->cseq;
+	}
+
+	/**
+	  * Sets Command sequence number
+	  * @param Integer $cseq Sequence number
+	  * @author Leo Brown
+	  */
+	public function setCseq($cseq){
+		$this->cseq = $cseq;
 	}
 
 	/**
@@ -286,6 +409,15 @@ Class SIPMessage{
 	  */
 	public function setUserAgent($ua){
 		$this->user_agent = trim($ua);
+	}
+
+	/**
+	  *
+	  *
+	  * @author Leo Brown
+	  */
+	public function getUserAgent(){
+		return $this->user_agent;
 	}
 
 	/**
@@ -343,6 +475,15 @@ Class SIPMessage{
 	}
 
 	/**
+	  * Gets TO Number
+	  *
+	  * @author Leo Brown
+	  */
+	public function getToString(){
+		return "\"{$this->to_name}\" <sip:{$this->to_number}@{$this->to_domain}>";
+	}
+
+	/**
 	  * Gets TO Domain
 	  *
 	  * @author Leo Brown
@@ -384,7 +525,7 @@ Class SIPMessage{
 	  * @author Leo Brown
 	  */
 	public function getFromString(){
-		return $this->from_string;
+		return "\"{$this->from_name}\" <sip:{$this->from_number}@{$this->from_domain}>;tag={$this->from_tag}";
 	}
 
 	/**
@@ -412,5 +553,34 @@ Class SIPMessage{
 	  */
 	public function getFromDomain(){
 		return $this->from_domain;
+	}
+
+	/**
+	  * Gets From tag
+	  *
+	  * @author Leo Brown
+	  */
+	public function getFromTag(){
+		return $this->from_tag;
+	}
+
+	/**
+	  * Gets SDP Payload
+	  *
+	  * @author Leo Brown
+	  */
+	public function getSDP(){
+		return "v=0
+o=root 1027227727 1027227728 IN IP4 127.0.0.1
+s=My SDP Manager
+c=IN IP4 127.0.0.1
+t=0 0
+m=audio 12736 RTP/AVP 8 101
+a=rtpmap:8 PCMA/8000
+a=rtpmap:101 telephone-event/8000
+a=fmtp:101 0-16
+a=silenceSupp:off - - - -
+a=ptime:20
+a=sendrecv";
 	}
 }

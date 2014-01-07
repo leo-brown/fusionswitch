@@ -1,0 +1,42 @@
+  ______         _                          _ _       _     
+ |  ____|       (_)                        (_) |     | |    
+ | |__ _   _ ___ _  ___  _ __  _____      ___| |_ ___| |__  
+ |  __| | | / __| |/ _ \| '_ \/ __\ \ /\ / / | __/ __| '_ \ 
+ | |  | |_| \__ \ | (_) | | | \__ \\ V  V /| | || (__| | | |
+ |_|   \__,_|___/_|\___/|_| |_|___/ \_/\_/ |_|\__\___|_| |_|
+
+ PHP Based Stateful SIP Router
+ Author: Leo Brown
+ Requirements: PHP5.3+, php-sockets, pecl-pthreads
+
+ Fusionswitch is a stateful, multithreaded PHP-based SIP Router designed to
+ provide simple call switching and routing capabilities allowing for tight
+ integration with existing PHP apps and infrastructure.
+
+ == Switch Internals ==
+
+ The primary engine in Fusionswitch is the Server process. This acts as the
+ central brain in terms of processing new inbound requests and dispatching
+ responses across the various SIP Dialogs.
+
+ A Channel is a representation of a SIP Dialog simply maintaining the current
+ state, session information, and a history of packet flow. The Channel class
+ also deals with basic required responses (such as ACK to a CANCEL) but does
+ not provide active responses such as Trying, or Ringing.
+
+ Responses are created through the SIPMessage class, a container for all info
+ that can exist in a given SIP Request or SIP Response. The SIPMessage class
+ contains all getters and setters which allow for parsing of data fragments
+ from various forms, including decoding an entire SIP packet from a string.
+
+ == Threading Usage ==
+
+ The only threaded part of the fusion switch is the Socket process which allows
+ for newly received packets to be buffered before being processed by the server
+ process.
+
+ == DNS Resolution ==
+
+ The DNS Resolver is currently very basic and simply does an A-record lookup
+ for a target domain and uses the first result (even if there are many). Future
+ releases will allow for round-robin record processing and DNS SRV records too.

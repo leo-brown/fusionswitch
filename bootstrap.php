@@ -7,7 +7,6 @@
   *  - Creates new listeners as required
   */
 
-
 // Check for threading support
 dl('pthreads.so');
 if(!class_exists('Thread')){

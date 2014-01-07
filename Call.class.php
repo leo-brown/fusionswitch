@@ -1,9 +1,9 @@
 <?php
-require_once __DIR__.'/Channel.class.php';
+require_once __DIR__.'/Dialog.class.php';
 
 /**
   * Call Class
-  * A call is a link between an inbound channel and one or more outbound channels
+  * A call is a link between an inbound dialog and one or more outbound dialogs
   * @author Leo Brown
   */
 Class Call{
@@ -15,16 +15,19 @@ Class Call{
 	private $inbound = false;
 	private $outbound = array();
 
+	// Timers (all in ms)
+	var $connect_timeout = 120000; // two minute ring timeout
+
 	/**
 	  * Starts a new call
 	  *
 	  * @author Leo Brown
 	  */
-	function __construct($inbound_channel, $outbound_channels=array(), &$server){
+	function __construct($inbound_dialog, $outbound_dialogs=array(), &$server){
 		$this->server   = &$server;
-		$this->inbound  = $inbound_channel;
-		$this->outbound = (array) $outbound_channels;
+		$this->inbound  = $inbound_dialog;
+		$this->outbound = (array) $outbound_dialogs;
 
-		print "Routing channel $this->inbound to channels ".implode(' ', $this->outbound)."\n";
+		print "Routing dialog $this->inbound to dialogs ".implode(' ', $this->outbound)."\n";
 	}
 }

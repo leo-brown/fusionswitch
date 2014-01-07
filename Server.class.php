@@ -6,29 +6,37 @@ require_once __DIR__.'/SIPMessage.class.php';
   *  - Constructed with array of Socket workers
   *  - Iterates Sockets picking off new packets
   *  - Converts packets to SIPMessage object format
-  *  - Assigns packet to relevant Channel, or creates new Channel
+  *  - Assigns packet to relevant Dialog, or creates new Dialog
   *  - Loads Routers for routing calls
-  *  - Bridges channels together
+  *  - Bridges dialogs together
   */
 Class Server{
 
 	public $sockets = array();
-	public $channels = array();
+	public $dialogs = array();
 	public $calls = array();
 
+	// domain used for outgoing INVITEs etc
+	private $domain = 'fusionswitch';
+
 	/**
-	  * Run the server, getting new packets and processing them.
+	  * Run the server.
+	  *  - Getting new packets from network socket threads and processing them.
+	  *  - Handling any state changes to the dialogs that occurred due to these new packets
+	  *  - Monitoring any timers to reroute/teardown dialogs, calls or call attempts
+	  *  - 
 	  * 
 	  */
 	function __construct(&$sockets){
-		$this->sockets = $sockets;
+
+		$this->sockets = &$sockets;
 
 		while(1){
+			$idleLoop=true;
 
-			// iterate sockets to see if there are any new data
+			// iterate sockets types by network
                         foreach($this->sockets as $address => $socket){
 
-				// must have a packet for processing
 				if(!$packet = $socket->shift()) continue;
 
 				// load packet into message object
@@ -41,59 +49,113 @@ Class Server{
 
 				// process into SIPMessage object
 				$this->process($message);
+
+				$idleLoop=false;
                         }
 
-			// iterate calls seeing if they changed state
-			foreach($this->channels as $id=>&$channel){
+			// iterate calls seeing if they need action
+			foreach($this->dialogs as $call_id => &$dialogs){
 
-				// check state change
-				if($channel->getStateChanged())
-				switch($channel->getState()){
+				foreach($dialogs as $from_tag => &$dialog){
 
-					// if we have a call awaiting routing, lets route it
-					// i.e. create new channel(s) and create a call
-					case Channel::STATE_ROUTING:
-						$this->route($id);
-					break;
+					// check state change
+					if($dialog->getStateChanged()){
 
-					// linked to a channel, ask the Call to take any action
-					case Channel::STATE_CONNECTING:
-					break;
+						// Deal with the type of new state
+						switch($dialog->getState()){
 
-					// if our channel is now cleared down, remove it from memory
-					case Channel::STATE_CLEARED:
-						print "Removing cleared channel {$id}\n";
-						unset($this->channels[$id]);
-					break;
+							// if we have a call awaiting routing, lets route it
+							// i.e. create new dialog(s) and create a call
+							case Dialog::STATE_ROUTING:
+								$this->route($call_id, $from_tag);
+							break;
+
+							// The dialog has been linked to a call but the Call needs
+							// to take action
+							case Dialog::STATE_CONNECTING:
+
+
+							break;
+
+							// linked to a dialog, ask the Call to take any action
+							case Dialog::STATE_CONNECTING:
+							break;
+
+							// the dialog has been requested to clear, so we need to
+							// clear down any dialogs directly linked to it
+							case Dialog::STATE_CLEARING:
+								print "Clearing dialog {$call_id}/{$from_tag}\n";
+							break;
+
+							// if our dialog is now cleared down, remove it from memory
+							case Dialog::STATE_CLEARED:
+								print "Removing cleared dialog {$call_id}/{$from_tag}\n";
+								unset($this->dialogs[$call_id][$from_tag]);
+							break;
+						}
+						$idleLoop=false;
+					}
 
 				}
+
+				// process any outbound packets
+				while($packet = $dialog->getQueuedPacket()){
+
+print "Sending a packet... \n";
+//print_r($packet);
+
+					// find DNS name of target packet - this will be in a DNS resolver in another thread
+					$dns_result = dns_get_record($packet->getToDomain());
+					$to_host = $dns_result[0]['host'];
+					$to_port = 5060;
+
+// send via local server
+$socket = stream_socket_server("udp://85.13.242.121:5060", $errno, $errstr, STREAM_SERVER_BIND);
+stream_socket_sendto($socket, $packet->getPayload(), 0, $to_host.':'.$to_port);
+fclose($socket);
+					$idleLoop=false;
+				}
+
 			}
 
-			// process outbound queue
-			// stream_socket_sendto($socket, $content, 0, $peer);
 
 			// Sleep for a while before checking all processes, 1000000 = 1 second
-			// default = 10000, or 1/100th of a second
-			usleep(10000);
+			// default = 100000, or 1/10th of a second
+			if($idleLoop) usleep(100000);
+else{
+	print count($this->dialogs)." active calls\n";
+	if($this->dialogs) foreach($this->dialogs as $call_id => &$dialogs){
+		print "--> Call $call_id has ".count($dialogs)." active dialogs\n";
+		if($dialogs) foreach($dialogs as $dialog_id => &$dialog){
+			$packets = $dialog->getPacketTrace();
+			print "--> Dialog $dialog_id has ".count($packets['received'])." received and ".count($packets['sent'])." sent packets\n";
+		}
+	}
+//	print_r($this);
+}
                 }
 	}
 
 	/**
 	  * Processes a new packet
 	  *  - Receives SIPMessage packet
-	  *  - Assigns to a call or creates a new channel
+	  *  - Assigns to a call or creates a new dialog
 	  */
 	function process($message){
 
-		// if we have a Channel by this ID, update the channel with the new packet
+		// if we have a Dialog by this ID, update the dialog with the new packet
 		$call_id = $message->getCallId();
-		if(@$this->channels[$call_id]){
-			$this->channels[$call_id]->receive($message);
+		$from_tag = $message->getFromTag();
+		if(isset($this->dialogs[$call_id][$from_tag])){
+			$this->dialogs[$call_id][$from_tag]->receive($message);
 		}
-		// otherwise, create a new channel based on this message
+		// otherwise, create a new dialog based on this message and attach it to a call
 		else{
-			$call = new Channel($message, $this);
-			$this->channels[$call_id] = $call;
+			$dialog = new Dialog($message, $this);
+			$this->dialogs[$call_id][$from_tag] = $dialog;
+
+// create call also...?
+				
 		}
 	}
 
@@ -118,56 +180,85 @@ Class Server{
 	}
 
 	/**
-	  * Determines routing info for a channel, in turn creating a call
-	  * linking it to a target leg or legs. 
-	  *
+	  * Determines routing info for an inbound dialog based on INVITE,
+	  * in turn creating a Call, thus linking it to a target leg or legs. 
+	  * @author Leo Brown
 	  */
-	function route($source_channel_id){
+	function route($call_id, $source_dialog_from_tag){
 
-		// We need to route a channel by ID
-		// Therefore we get the invite from that channel and use it to create a new invite
-		// and assign that to a channel
-		$invite = $this->channels[$source_channel_id]->getLastInvite();
+		// Get the invite from the source dialog and use it to create a new invite
+		$invite = $this->dialogs[$call_id][$source_dialog_from_tag]->getLastInvite();
+
+		// Get our Call ID from the dialog that started the call - we could create a new one here?
+		$call_id = $invite->getCallId();
+		// $call_id = md5(uniqid(rand(), true));
 
 		// routing is based on FROM peer and TO user
 		// the TO peer and FROM user are metadata
 		$from_peer = $invite->getFromDomain();
 		$to_user   = $invite->getToNumber();
 
-// During development we are doing static routing
-// So all new calls will go to a testing number
-print " --> Routing call from peer $from_peer to number $to_user\n";
+		// Update dialog state
+		$this->dialogs[$call_id][$source_dialog_from_tag]->setState(Dialog::STATE_CONNECTING);
 
-		// Update channel state
-		$this->channels[$source_channel_id]->setState(Channel::STATE_CONNECTING);
+		// determine data for our outbound dialogs
+		$destinations = array(
+			array(
+				'from' => array(
+					'name'=>'Someone',
+					'number'=>'01273000000',
+					'domain'=>'fusionswitch.net'
+				),
+				'to'=>array(
+					'number'=>$to_user,
+					'domain'=>'in.netfuse.org',
+				)
+			)
+		);
 
-$from = '441273000000@fusionswitch.net';
-$to = '442031379160@in.netfuse.org';
+		$dest_dialog_ids = array();
+		if($destinations) foreach($destinations as $destination){
 
-		// create a linked outbound channel
-		$msg = new SIPMessage();
-		$msg->setFrom($from);
-		$msg->setTo($to);
+			// create an INVITE for our new outbound dialog
+			$msg = new SIPMessage();
+			$msg->setMethod('INVITE');
+			$msg->setFromName($destination['from']['name']);
+			$msg->setFromNumber($destination['from']['number']);
+			$msg->setFromDomain($destination['from']['domain']);
+			$msg->setToNumber($destination['to']['number']);
+			$msg->setToDomain($destination['to']['domain']);
 
-		// get the channel ID
-		$dest_channel_id = $this->createChannel($msg);
+			// Set the call ID on the initial invite
+			$msg->setCallId($call_id);
 
-		// create a call
-		$this->calls[] = new Call($source_channel_id, $dest_channel_id, $this);
+			// get the dialog IDs
+			$dest_dialog_ids[] = $this->createDialog($msg);
+		}
+
+		// create a new internal call for this call ID
+		$this->calls[$call_id] = new Call($source_dialog_from_tag, $dest_dialog_ids, $this);
 	}
 
 	/**
-	  * Creates a new channel optionally autogenerating Call ID
-	  * 
+	  * Creates a new dialog optionally autogenerating Call ID
+	  * @param SIPMessage $message The INVITE to based the call on
+	  * @return String New Dialog ID for this dialog
 	  * @author Leo Brown
 	  */
-	function createChannel($message){
-		if(!$call_id = $message->getCallId()){
-			$call_id = md5(uniqid(rand(), true));
-			$message->setCallId($call_id);
-		}
-		$channel = new Channel($message, $this);
-		$this->channels[$call_id] = $channel;
-		return $call_id;
+	function createDialog($message){
+
+		// We're about to create a new Dialog (SIP Dialog) so we need to
+		// append a unique From tag to identify this dialog against incoming
+		// requests
+
+		// This needs to be cryptographically random, for now it is just random
+		$from_tag = rand(1000000000,2147483648);
+		$message->setFromTag($from_tag);
+
+		// create the dialog and keep a record of it
+		$dialog = new Dialog($message, $this, $tx=true);
+		$this->dialogs[$message->getCallId()][$from_tag] = $dialog;
+
+		return $from_tag;
 	}
 }
