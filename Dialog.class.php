@@ -1,9 +1,9 @@
 <?php
 /**
-  * A dialog begins with a SIP Packet which has started the dialog
-  * This class simply serves as a log as inbound/outbound packets, and the state of the dialog
+  * A dialog begins with a SIP Packet which has started the dialog.
+  * This class primarily serves as a log as inbound/outbound packets, and the state of the dialog.
   * The dialog does not have actual intelligence to route and communicate, the server
-  * manages this and logs the activity as part of the dialog.
+  * manages this and logs the activity as part of the dialog (see README).
   */
 Class Dialog{
 
@@ -38,7 +38,7 @@ Class Dialog{
 	  * @param SIPMessage $invite INVITE packet to start the dialog
 	  * @param Server $server Server object which owns the dialog
 	  * @param Boolean $tx Whether the INVITE is received or to be sent
-	  *
+	  * @return void
 	  * @author Leo Brown
 	  */
 	function __construct($invite, &$server, $tx=false){
@@ -54,7 +54,8 @@ Class Dialog{
 
 	/**
 	  * Sends a packet to the far end
-	  *
+	  * @param SIPMessage $packet to send to the far end
+	  * @return void
 	  * @author Leo Brown
 	  */
 	function send($packet){
@@ -73,7 +74,7 @@ Class Dialog{
 
 	/**
 	  * Processes a received packet and takes action as required.
-	  *
+	  * @param SIPMessage $packet New SIPMessage to process and store
 	  * @author Leo Brown
 	  */
 	function receive($packet){
@@ -122,7 +123,7 @@ Class Dialog{
 
 	/**
 	  * Get any packets for the outbound queue and mark them as sent.
-	  *
+	  * @return SIPMessage First packet in the queue
 	  * @author Leo Brown
 	  */
 	public function getQueuedPacket(){
@@ -146,7 +147,9 @@ Class Dialog{
 
 	/**
 	  * Sets dialog state
+	  * @param int $newState New channel state
 	  * @author Leo Brown
+	  * @return void
 	  */
 	function setState($newState){
 		$this->previous_state = $this->state;
@@ -156,6 +159,8 @@ Class Dialog{
 
 	/**
 	  * Gets current dialog state
+	  * @param Boolean $markRead Whether to mark this state change or preserve it
+	  * @return Current dialog state
 	  * @author Leo Brown
 	  */
 	function getState($markRead=true){
@@ -167,6 +172,7 @@ Class Dialog{
 
 	/**
 	  * Gets where dialog state has changed since last check
+	  * @return Boolean Whether the dialog state has been changed
 	  * @author Leo Brown
 	  */
 	function getStateChanged(){
@@ -175,6 +181,7 @@ Class Dialog{
 
 	/**
 	  * Gets list of all packets sent and received
+	  * @return Array An associative array of sent and received packets (using sent/received keys)
 	  * @author Leo Brown
 	  */
 	public function getPacketTrace(){
@@ -186,7 +193,9 @@ Class Dialog{
 
 	/**
 	  * Logs a message
-	  *
+	  * @param String $title Title of the log message
+	  * @param String $message Content of the log message
+	  * @param Int $level Log level to use
 	  * @author Leo Brown
 	  */
 	function logMessage($title, $message, $level=0){

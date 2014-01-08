@@ -175,20 +175,20 @@ Class SIPMessage{
 // Get correct Via
 $lines[] = 'Via: '.$this->version.'/UDP 85.13.242.121:5060;branch=z9hG4bK0c80ff5b';
 		$lines[] = 'Max-Forwards: '.$this->max_forwards;
-		$lines[] = 'From: ' . $this->getFromString();
-		$lines[] = 'To: ' . $this->getToString();
+		$lines[] = 'From: '        . $this->getFromString();
+		$lines[] = 'To: '          . $this->getToString();
 // determine correct contact
 $lines[] = 'Contact: <sip:101@85.13.242.121>';
-		$lines[] = 'Call-ID: ' . $this->getCallId();
-		$lines[] = 'CSeq: '. $this->cseq.' '.$this->verb;
-		$lines[] = 'User-Agent: '.$this->getUserAgent();
-		$lines[] = 'Date: '. date('d M Y H:i:s e');
-		$lines[] = 'Allow: '. implode(', ', $this->allow);
-		$lines[] = 'Supported: '. implode(' ,', $this->supported);
+		$lines[] = 'Call-ID: '        . $this->getCallId();
+		$lines[] = 'CSeq: '           . $this->cseq.' '.$this->method;
+		$lines[] = 'User-Agent: '     . $this->getUserAgent();
+		$lines[] = 'Date: '           . date('d M Y H:i:s e');
+		$lines[] = 'Allow: '          . implode(', ', $this->allow);
+		$lines[] = 'Supported: '      . implode(', ', $this->supported);
 
 $sdp = $this->getSDP();
-		$lines[] = 'Content-type: application/sdp';
-		$lines[] = 'Content-length: '.strlen($sdp);
+		$lines[] = 'Content-type: '   . 'application/sdp';
+		$lines[] = 'Content-length: ' . strlen($sdp);
 
 		// normalise linebreaks in payload
 		$payload = implode("\n", $lines)."\n\n";

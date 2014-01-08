@@ -5,9 +5,12 @@
  | |  | |_| \__ \ | (_) | | | \__ \\ V  V /| | || (__| | | |
  |_|   \__,_|___/_|\___/|_| |_|___/ \_/\_/ |_|\__\___|_| |_|
 
- PHP Based Stateful SIP Router
- Author: Leo Brown
- Requirements: PHP5.3+, php-sockets, pecl-pthreads
+ --> PHP Based Stateful SIP Router
+ --> Author: Leo Brown <leo@netfuse.org>
+
+ Software Requirements: PHP5.3+ (CLI), php-sockets, pecl-pthreads
+
+ == Introduction ==
 
  Fusionswitch is a stateful, multithreaded PHP-based SIP Router designed to
  provide simple call switching and routing capabilities allowing for tight
@@ -19,8 +22,8 @@
  central brain in terms of processing new inbound requests and dispatching
  responses across the various SIP Dialogs.
 
- A Channel is a representation of a SIP Dialog simply maintaining the current
- state, session information, and a history of packet flow. The Channel class
+ The Dialog class is a representation of a SIP Dialog, maintaining the current
+ state, session information, and a history of packet flow. The Dialog class
  also deals with basic required responses (such as ACK to a CANCEL) but does
  not provide active responses such as Trying, or Ringing.
 

@@ -251,8 +251,8 @@ else{
 		// append a unique From tag to identify this dialog against incoming
 		// requests
 
-		// This needs to be cryptographically random, for now it is just random
-		$from_tag = rand(1000000000,2147483648);
+		// This needs to be cryptographically random by 32 bits which uniqid provides
+		$from_tag = uniqid();
 		$message->setFromTag($from_tag);
 
 		// create the dialog and keep a record of it

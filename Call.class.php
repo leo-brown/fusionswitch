@@ -20,7 +20,7 @@ Class Call{
 
 	/**
 	  * Starts a new call
-	  *
+	  * 
 	  * @author Leo Brown
 	  */
 	function __construct($inbound_dialog, $outbound_dialogs=array(), &$server){
