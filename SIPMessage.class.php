@@ -12,6 +12,10 @@ Class SIPMessage{
 	private $version = 'SIP/2.0';
 	private $sip_address_pattern = '/^((\"(?P<name>.*?)\")?.*<sip:)?(?P<number>.*?)@(?P<domain>.*?)(>)?(;tag=(?P<tag>.*))?$/';
 
+	// Request/Response state
+	private $is_request;
+	private $is_response;
+
 	// Request data
 	public $method;
 	public $uri;
@@ -21,10 +25,10 @@ Class SIPMessage{
 	public $status;
 
 	// Networking data
-	public $from_ip;
-	public $from_port;
-	public $to_ip;
-	public $to_port;
+	public $local_ip;
+	public $local_port;
+	public $remote_ip;
+	public $remote_port;
 	
 	// Core SIP parameters
 	private $call_id;
@@ -42,6 +46,7 @@ Class SIPMessage{
 	private $via;
 	private $record_route;
 	private $contact;
+	private $branch_id;
 	private $cseq;
 	private $server;
 	private $user_agent = 'Fusionswitch';
@@ -60,11 +65,11 @@ Class SIPMessage{
 	  * 
 	  * @author Leo Brown
 	  */
-	function __construct($payload=false, $source_ip=false, $source_port=false, $dest_ip=false, $dest_port=false){
-		$this->from_ip = $source_ip;
-		$this->from_port = $source_port;
-		$this->to_ip = $dest_ip;
-		$this->to_port = $dest_port;
+	function __construct($payload=false, $local_ip=false, $local_port=false, $remote_ip=false, $remote_port=false){
+		$this->local_ip = $local_ip;
+		$this->local_port = $local_port;
+		$this->remote_ip = $remote_ip;
+		$this->remote_port = $remote_port;
 		$this->absorbPayload($payload);
 	}
 
@@ -169,32 +174,52 @@ Class SIPMessage{
 		$lines = array();
 
 		// The initial request line
-		$lines[] = "{$this->method} sip:{$this->to_number}@{$this->to_domain} {$this->version}";
+		if($this->is_request){
+			$lines[] = "{$this->method} sip:{$this->to_number}@{$this->to_domain} {$this->version}";
+		}
+		else{
+			$lines[] = "{$this->version} {$this->code} {$this->status}";
+		}
 
 		// Add via line with local adapter details
-// Get correct Via
-$lines[] = 'Via: '.$this->version.'/UDP 85.13.242.121:5060;branch=z9hG4bK0c80ff5b';
-		$lines[] = 'Max-Forwards: '.$this->max_forwards;
-		$lines[] = 'From: '        . $this->getFromString();
-		$lines[] = 'To: '          . $this->getToString();
+		$branch_ip = $this->local_ip;
+		$branch_port = $this->local_port;
+		$this->branch_id = uniqid();
+
+		$lines[] = 'Via: '            . $this->version.'/UDP ' . $branch_ip .':'. $branch_port . ';branch=z9hG4bK' . $this->branch_id;
+		$lines[] = 'Max-Forwards: '   . $this->max_forwards;
+		$lines[] = 'From: '           . $this->getFromString();
+		$lines[] = 'To: '             . $this->getToString();
 // determine correct contact
 $lines[] = 'Contact: <sip:101@85.13.242.121>';
 		$lines[] = 'Call-ID: '        . $this->getCallId();
-		$lines[] = 'CSeq: '           . $this->cseq.' '.$this->method;
+
+		// CSeq for requests
+		if($this->is_request){
+			$lines[] = 'CSeq: '           . $this->cseq.' '.$this->method;
+		}
+
 		$lines[] = 'User-Agent: '     . $this->getUserAgent();
 		$lines[] = 'Date: '           . date('d M Y H:i:s e');
 		$lines[] = 'Allow: '          . implode(', ', $this->allow);
 		$lines[] = 'Supported: '      . implode(', ', $this->supported);
 
-$sdp = $this->getSDP();
-		$lines[] = 'Content-type: '   . 'application/sdp';
-		$lines[] = 'Content-length: ' . strlen($sdp);
+		// New or updated SDP
+		if($this->is_request){
+			$sdp = $this->getSDP();
+			$lines[] = 'Content-type: '   . 'application/sdp';
+		}
+		else{
+			$lines[] = 'Content-length: 0';
+		}
 
 		// normalise linebreaks in payload
 		$payload = implode("\n", $lines)."\n\n";
 
 		// add SDP payload
-		$payload .= $sdp;
+		if($this->is_request){
+			$payload .= $sdp;
+		}
 
 		return $payload;
 	}
@@ -211,6 +236,8 @@ $sdp = $this->getSDP();
 
 		// responses begin with version header
 		if($this->version == substr($line,0,$verlen)){
+			$this->is_request = false;
+			$this->is_response = true;
 			$this->method = false;
 			$this->code = substr($line, $verlen + 1, 3);
 			$this->status = substr($line, $verlen + 5);
@@ -219,6 +246,8 @@ $sdp = $this->getSDP();
 
 		// we have a standard invite, options etc
 		if($this->version == substr($line,-$verlen)){
+			$this->is_request = true;
+			$this->is_response = false;
 			$methodLength = strpos($line,' ');
 			$this->setMethod(substr($line, 0, $methodLength));
 			$this->uri = substr($line, $methodLength + 1, -$verlen);
@@ -244,7 +273,15 @@ $sdp = $this->getSDP();
 	  * @author Leo Brown
 	  */
 	public function setMethod($method){
-		$this->method = strtoupper(trim($method));
+		if($method){
+			$this->method = strtoupper(trim($method));
+			$this->is_response = false;
+			$this->is_request = true;
+		}
+		else{
+			$this->is_response = true;
+			$this->is_request = false;
+		}
 	}
 
 	/**
@@ -318,6 +355,24 @@ $sdp = $this->getSDP();
 	  */
 	public function setFromTag($tag){
 		$this->from_tag = $tag;
+	}
+
+	/**
+	  * Gets the Branch ID
+	  *
+	  * @author Leo Brown
+	  */
+	public function getBranchId(){
+		return $this->branch_id;
+	}
+
+	/**
+	  * Sets the Branch ID
+	  *
+	  * @author Leo Brown
+	  */
+	public function setBranchId($bid){
+		$this->branch_id = $bid;
 	}
 
 	/**

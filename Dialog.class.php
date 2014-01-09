@@ -24,6 +24,12 @@ Class Dialog{
 	const STATE_CLEARING   = 6;
 	const STATE_CLEARED    = 7;
 
+	// Networking
+	public $local_ip;
+	public $local_port;
+	public $remote_ip;
+	public $remote_port;
+
 	// State
 	private $cseq = 1000;
 	private $state = false;

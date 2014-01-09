@@ -13,20 +13,14 @@ if(!class_exists('Thread')){
 	die('No Threading Support');
 }
 
-// Load settings
-$config_file = __DIR__.'/config.ini';
-if(!$settings = getSettings($config_file)){
-	die("Please ensure you have created a config file.");
-}
-
 // Some immutable settings for the system
 set_time_limit(0);
 error_reporting(E_ALL);
 ini_set('display_errors',1);
 
 // setting global options based on settings
-date_default_timezone_set($settings['timezone']);
-$bind_port = $settings['listen_port'];
+date_default_timezone_set(getSetting('timezone'));
+$bind_port = getSetting('listen_port');
 
 // get all interfaces
 $interfaces = get_interfaces();
@@ -47,7 +41,7 @@ $dispatcher = new Dispatcher($interfaces);
   * Loads settings from a file and merges with defaults
   * @author Leo Brown
   */
-function getSettings($config_file){
+function getSettingsFromFile($config_file){
 	$defaults = array(
 		'timezone' => 'UTC',
 		'listen_port' => 5060
@@ -58,6 +52,21 @@ function getSettings($config_file){
 	}
 	else $settings = parse_ini_file('config.ini');
 	return array_merge($defaults, $settings);
+}
+
+/**
+  * Get setting by name
+  */
+$settings = array();
+function getSetting($name){
+	global $settings;
+	if(!$settings){
+		$config_file = __DIR__.'/config.ini';
+		if(!$settings = getSettingsFromFile($config_file)){
+			die("Please ensure you have created a config file.");
+		}
+	}
+	return @$settings[$name];
 }
 
 /**

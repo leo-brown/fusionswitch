@@ -104,15 +104,15 @@ Class Server{
 print "Sending a packet... \n";
 //print_r($packet);
 
-					// find DNS name of target packet - this will be in a DNS resolver in another thread
-					$dns_result = dns_get_record($packet->getToDomain());
-					$to_host = $dns_result[0]['host'];
-					$to_port = 5060;
+					$to_host = $dialog->remote_ip;
+					$to_port = $dialog->remote_port;
 
-// send via local server
-$socket = stream_socket_server("udp://85.13.242.121:5060", $errno, $errstr, STREAM_SERVER_BIND);
-stream_socket_sendto($socket, $packet->getPayload(), 0, $to_host.':'.$to_port);
-fclose($socket);
+					// Send this back out
+					$socket = stream_socket_server("udp://0.0.0.0:5060", $errno, $errstr, STREAM_SERVER_BIND);
+					stream_socket_sendto($socket, $packet->getPayload(), 0, $to_host.':'.$to_port);
+					fclose($socket);
+
+					// we did something
 					$idleLoop=false;
 				}
 
@@ -143,20 +143,24 @@ else{
 	  */
 	function process($message){
 
-		// if we have a Dialog by this ID, update the dialog with the new packet
+		// shortcuts to the id and tag
 		$call_id = $message->getCallId();
 		$from_tag = $message->getFromTag();
-		if(isset($this->dialogs[$call_id][$from_tag])){
-			$this->dialogs[$call_id][$from_tag]->receive($message);
-		}
-		// otherwise, create a new dialog based on this message and attach it to a call
-		else{
+
+		// if no existing dialog, create a new dialog based on this message and attach it to a call
+		if(!isset($this->dialogs[$call_id][$from_tag])){
 			$dialog = new Dialog($message, $this);
 			$this->dialogs[$call_id][$from_tag] = $dialog;
-
-// create call also...?
-				
 		}
+		else{
+			// if we have a Dialog by this ID, update the dialog with the new packet
+			$this->dialogs[$call_id][$from_tag]->receive($message);
+// create call also...?
+		}
+
+		// Update remote address of dialog if it changed - or at least warn
+		$this->dialogs[$call_id][$from_tag]->remote_ip = $message->remote_ip;
+		$this->dialogs[$call_id][$from_tag]->remote_port = $message->remote_port;
 	}
 
 	/**
@@ -220,6 +224,7 @@ else{
 		if($destinations) foreach($destinations as $destination){
 
 			// create an INVITE for our new outbound dialog
+// we should set networkign data in SIPMessage constructor
 			$msg = new SIPMessage();
 			$msg->setMethod('INVITE');
 			$msg->setFromName($destination['from']['name']);
@@ -257,6 +262,13 @@ else{
 
 		// create the dialog and keep a record of it
 		$dialog = new Dialog($message, $this, $tx=true);
+
+		// set initial remote host and IP - TODO use DNS resolver
+		$dns_result = dns_get_record($message->getToDomain());
+		$dialog->remote_ip = $dns_result[0]['host'];
+		$dialog->remote_port = 5060;
+
+		// store dialog
 		$this->dialogs[$message->getCallId()][$from_tag] = $dialog;
 
 		return $from_tag;

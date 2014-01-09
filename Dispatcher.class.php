@@ -20,7 +20,7 @@ Class Dispatcher{
 	  */
 	function __construct($bind_addresses=array()){
 
-		// create sockets
+		// create sockets to listen, but choose the first 
 		foreach($bind_addresses as $address){
 
 			// determine if socket is loopback, private, or public
