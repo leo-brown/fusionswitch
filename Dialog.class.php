@@ -25,10 +25,10 @@ Class Dialog{
 	const STATE_CLEARED    = 7;
 
 	// Networking
-	public $local_ip;
-	public $local_port;
-	public $remote_ip;
-	public $remote_port;
+	private $local_ip;
+	private $local_port;
+	private $remote_ip;
+	private $remote_port;
 
 	// State
 	private $cseq = 1000;
@@ -161,6 +161,44 @@ Class Dialog{
 		$this->previous_state = $this->state;
 		$this->state = $newState;
 		$this->state_changed = true;
+	}
+
+	/**
+	  * Sets the remote IP addres
+	  * @param String $ip New remote IP
+	  * @author Leo Brown
+	  * @return void
+	  */
+	function setRemoteIp($ip){
+		$this->remote_ip = $ip;
+	}
+
+	/**
+	  * Sets the remote port
+	  * @param Int $port new port number
+	  * @author Leo Brown
+	  * @return void
+	  */
+	function setRemotePort($port){
+		$this->remote_port = $port;
+	}
+
+	/**
+	  * Gets the remote IP addres
+	  * @author Leo Brown
+	  * @return String IP
+	  */
+	function getRemoteIp(){
+		return $this->remote_ip;
+	}
+
+	/**
+	  * Gets the remote port
+	  * @author Leo Brown
+	  * @return Int port
+	  */
+	function getRemotePort(){
+		return $this->remote_port;
 	}
 
 	/**

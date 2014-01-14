@@ -34,18 +34,18 @@ Class Server{
 		while(1){
 			$idleLoop=true;
 
-			// iterate sockets types by network
+			// iterate sockets getting packets
                         foreach($this->sockets as $address => $socket){
 
 				if(!$packet = $socket->shift()) continue;
 
 				// load packet into message object
-				$message = $this->load($packet);
+				$message = $this->loadNewPacket($packet);
 
 				// add to_ip/to_port
 				list($ip, $port) = explode(':', $address);
-				$message->to_ip=$ip;
-				$message->to_port=$port;
+				$message->setLocalIP($ip);
+				$message->setLocalPort($port);
 
 				// process into SIPMessage object
 				$this->process($message);
@@ -67,13 +67,26 @@ Class Server{
 							// if we have a call awaiting routing, lets route it
 							// i.e. create new dialog(s) and create a call
 							case Dialog::STATE_ROUTING:
+
+								// reply with a 100 Trying - get INVITE to base on
+								$lastInvite = $dialog->getLastInvite();
+
+								// construct reply
+								$reply = new SIPMessage();
+								$reply->setResponse('100', 'Trying');
+								$reply->setFrom($lastInvite->getFromString());
+								$reply->setTo($lastInvite->getToString());
+								$reply->setCseq($lastInvite->getCSeq() . ' '. $lastInvite->getMethod());
+
+								// queue reply
+								$dialog->send($reply);
+
 								$this->route($call_id, $from_tag);
 							break;
 
 							// The dialog has been linked to a call but the Call needs
 							// to take action
 							case Dialog::STATE_CONNECTING:
-
 
 							break;
 
@@ -101,11 +114,8 @@ Class Server{
 				// process any outbound packets
 				while($packet = $dialog->getQueuedPacket()){
 
-print "Sending a packet... \n";
-//print_r($packet);
-
-					$to_host = $dialog->remote_ip;
-					$to_port = $dialog->remote_port;
+					$to_host = $dialog->getRemoteIp();
+					$to_port = $dialog->getRemotePort();
 
 					// Send this back out
 					$socket = stream_socket_server("udp://0.0.0.0:5060", $errno, $errstr, STREAM_SERVER_BIND);
@@ -131,7 +141,6 @@ else{
 			print "--> Dialog $dialog_id has ".count($packets['received'])." received and ".count($packets['sent'])." sent packets\n";
 		}
 	}
-//	print_r($this);
 }
                 }
 	}
@@ -159,8 +168,8 @@ else{
 		}
 
 		// Update remote address of dialog if it changed - or at least warn
-		$this->dialogs[$call_id][$from_tag]->remote_ip = $message->remote_ip;
-		$this->dialogs[$call_id][$from_tag]->remote_port = $message->remote_port;
+		$this->dialogs[$call_id][$from_tag]->setRemoteIP($message->getRemoteIp());
+		$this->dialogs[$call_id][$from_tag]->setRemotePort($message->getRemotePort());
 	}
 
 	/**
@@ -168,16 +177,15 @@ else{
 	  * @author Leo Brown
 	  * @param Array $message SIP Payload (data, from_ip, from_port, to_ip, to_port)
 	  */
-	function load($message){
+	function loadNewPacket($message){
 
 		if(!@$message['data']) return false;
-
 		$msg = new SIPMessage(
 			$message['data'],
-			$message['from_ip'],
-			$message['from_port'],
 			$message['to_ip'],
-			$message['to_port']
+			$message['to_port'],
+			$message['from_ip'],
+			$message['from_port']
 		);
 	
 		return $msg;
@@ -265,8 +273,8 @@ else{
 
 		// set initial remote host and IP - TODO use DNS resolver
 		$dns_result = dns_get_record($message->getToDomain());
-		$dialog->remote_ip = $dns_result[0]['host'];
-		$dialog->remote_port = 5060;
+		$dialog->setRemoteIp($dns_result[0]['host']);
+		$dialog->setRemotePort(5060);
 
 		// store dialog
 		$this->dialogs[$message->getCallId()][$from_tag] = $dialog;

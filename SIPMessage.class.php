@@ -21,14 +21,14 @@ Class SIPMessage{
 	public $uri;
 
 	// Response data
-	public $code;
-	public $status;
+	private $code;
+	private $status;
 
 	// Networking data
-	public $local_ip;
-	public $local_port;
-	public $remote_ip;
-	public $remote_port;
+	private $local_ip;
+	private $local_port;
+	private $remote_ip;
+	private $remote_port;
 	
 	// Core SIP parameters
 	private $call_id;
@@ -257,6 +257,16 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	}
 
 	/**
+	  * Sets the SIPMessage as as a response with status and message
+	  */
+	public function setResponse($code, $status=''){
+		$this->code = $code;
+		$this->status = $status;
+		$this->is_response = true;
+		$this->is_request = false;
+	}
+
+	/**
 	  * Sets the Via: header
 	  * @param String $via Via header string
 	  * @return void
@@ -264,6 +274,64 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	  */
 	public function addVia($via){
 		$this->via[]=$via;
+	}
+
+	/**
+	  * Sets the local IP the packet was received on
+	  * @param String $ip IP Address
+	  * @return void
+	  * @author Leo Brown
+	  */
+	public function setLocalIp($ip){
+		$this->local_ip = $ip;
+	}
+
+	/**
+	  * Sets the local port the packet was received on
+	  * @param String $port Port number 1-65535
+	  * @return void
+	  * @author Leo Brown
+	  */
+	public function setLocalPort($port){
+		$this->local_port = $port;
+	}
+
+	/**
+	  * Sets the remote IP the packet was received on
+	  * @param String $ip IP Address
+	  * @return void
+	  * @author Leo Brown
+	  */
+	public function setRemoteIp($ip){
+		$this->remote_ip = $ip;
+	}
+
+	/**
+	  * Sets the remote port the packet was received on
+	  * @param String $port Port number 1-65535
+	  * @return void
+	  * @author Leo Brown
+	  */
+	public function setRemotePort($port){
+		$this->remote_port = $port;
+	}
+
+	/**
+	  * Gets the remote IP
+	  * @return String IP Address
+	  * @author Leo Brown
+	  */
+	public function getRemoteIp(){
+		return $this->remote_ip;
+	}
+
+	/**
+	  * Gets the remote port
+	  * @return Int port number
+	  * @author Leo Brown
+	  */
+	public function getRemotePort(){
+		return $this->remote_port;
 	}
 
 	/**
