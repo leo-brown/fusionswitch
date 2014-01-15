@@ -13,8 +13,9 @@ Class SIPMessage{
 	private $sip_address_pattern = '/^((\"(?P<name>.*?)\")?.*<sip:)?(?P<number>.*?)@(?P<domain>.*?)(>)?(;tag=(?P<tag>.*))?$/';
 
 	// Request/Response state
-	private $is_request;
-	private $is_response;
+	private $is_request = false;
+	private $is_response = false;
+	private $is_final_response = false;
 
 	// Request data
 	public $method;
@@ -59,6 +60,11 @@ Class SIPMessage{
 
 	// SDP data
 	private $sdp;
+
+	// Packet types for queries
+	const SIP_REQUEST = 0;
+	const SIP_RESPONSE = 1;
+	const SIP_FINAL_RESPONSE = 2;
 
 	/**
 	  * Constructor, optionally takes payload data.
@@ -196,7 +202,7 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 
 		// CSeq for requests
 		if($this->is_request){
-			$lines[] = 'CSeq: '           . $this->cseq.' '.$this->method;
+			$lines[] = 'CSeq: '   . $this->cseq.' '.$this->method;
 		}
 
 		$lines[] = 'User-Agent: '     . $this->getUserAgent();
@@ -204,8 +210,8 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 		$lines[] = 'Allow: '          . implode(', ', $this->allow);
 		$lines[] = 'Supported: '      . implode(', ', $this->supported);
 
-		// New or updated SDP
-		if($this->is_request){
+		// New or updated SDP - only for requests except ACK
+		if($this->is_request && !$this->method=='ACK'){
 			$sdp = $this->getSDP();
 			$lines[] = 'Content-type: '   . 'application/sdp';
 		}
@@ -217,7 +223,7 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 		$payload = implode("\n", $lines)."\n\n";
 
 		// add SDP payload
-		if($this->is_request){
+		if($this->is_request && isset($sdp)){
 			$payload .= $sdp;
 		}
 
@@ -236,11 +242,23 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 
 		// responses begin with version header
 		if($this->version == substr($line,0,$verlen)){
+
+			// we know it's a response, so set our state vars
 			$this->is_request = false;
 			$this->is_response = true;
 			$this->method = false;
+
+			// set code and status vars
 			$this->code = substr($line, $verlen + 1, 3);
 			$this->status = substr($line, $verlen + 5);
+
+			// as it's a response, lets test for final response state
+			if($this->code > 199 && $this->code < 700){
+				$this->is_final_response = true;
+			}
+			else $this->is_final_response = false;
+
+			// we have a response, and we're done processing...
 			return true;
 		}
 
@@ -248,6 +266,7 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 		if($this->version == substr($line,-$verlen)){
 			$this->is_request = true;
 			$this->is_response = false;
+			$this->is_final_response = false;
 			$methodLength = strpos($line,' ');
 			$this->setMethod(substr($line, 0, $methodLength));
 			$this->uri = substr($line, $methodLength + 1, -$verlen);
@@ -267,13 +286,36 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	}
 
 	/**
+	  * Gets the packet type
+	  * @return Packet type as class constant
+	  * @author Leo Brown
+	  */
+	public function getPacketType(){
+		if($this->is_request)        return SIPMessage::SIP_REQUEST;
+		if($this->is_final_response) return SIPMessage::SIP_FINAL_RESPONSE;
+		if($this->is_response)       return SIPMessage::SIP_RESPONSE;
+	}
+
+	/**
 	  * Sets the Via: header
 	  * @param String $via Via header string
 	  * @return void
 	  * @author Leo Brown
 	  */
 	public function addVia($via){
-		$this->via[]=$via;
+		$via = (array) $via;
+		foreach($via as $via_line){
+			$this->via[]=$via;
+		}
+	}
+
+	/**
+	  * Gets the Via: headers
+	  * @return Array of via headers (strings)
+	  * @author Leo Brown
+	  */
+	public function getVia(){
+		return $this->via;
 	}
 
 	/**
@@ -350,6 +392,15 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 			$this->is_response = true;
 			$this->is_request = false;
 		}
+	}
+
+	/**
+	  * Gets the numeric response code of this SIP packet
+	  * @return Int code number
+	  * @author Leo Brown
+	  */
+	public function getCode(){
+		return $this->code;
 	}
 
 	/**
@@ -522,7 +573,12 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	  * @author Leo Brown
 	  */
 	public function setCseq($cseq){
-		$this->cseq = $cseq;
+
+		// split the method it's a sequence of and the actual sequence number
+		$parts = explode(' ', trim($cseq));
+		$this->cseq = $parts[0];
+
+		// we have discarded the cseq method name.
 	}
 
 	/**
@@ -603,7 +659,11 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	  * @author Leo Brown
 	  */
 	public function getToString(){
-		return "\"{$this->to_name}\" <sip:{$this->to_number}@{$this->to_domain}>";
+		$result = "\"{$this->to_name}\" <sip:{$this->to_number}@{$this->to_domain}>";
+		if(isset($this->to_tag)){
+			$result .= ";tag={$this->to_tag}";
+		}
+		return $result;
 	}
 
 	/**
@@ -648,7 +708,11 @@ $lines[] = 'Contact: <sip:101@85.13.242.121>';
 	  * @author Leo Brown
 	  */
 	public function getFromString(){
-		return "\"{$this->from_name}\" <sip:{$this->from_number}@{$this->from_domain}>;tag={$this->from_tag}";
+		$result = "\"{$this->from_name}\" <sip:{$this->from_number}@{$this->from_domain}>";
+		if(isset($this->from_tag)){
+			$result .= ";tag={$this->from_tag}";
+		}
+		return $result;
 	}
 
 	/**

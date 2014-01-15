@@ -66,9 +66,11 @@ Class Dialog{
 	  */
 	function send($packet){
 
-		// Set cseq and increment if our packet is a request
-		if($packet->getMethod()){
-			$packet->setCseq($this->cseq++);
+		// Set cseq and increment if our packet is a request, unless it is an ACK
+		if($packet->getPacketType() == SIPMessage::SIP_REQUEST){
+			if($packet->getMethod() !== 'ACK'){
+				$packet->setCseq($this->cseq++);
+			}
 		}
 
 		// store packet to the outbound queue
@@ -87,6 +89,28 @@ Class Dialog{
 
 		// store packet to the log
 		$this->packets_in[microtime()] = $packet;
+
+		switch($packet->getPacketType()){
+			case SIPMessage::SIP_REQUEST:
+				$this->processRequest($packet);
+			break;
+			case SIPMessage::SIP_RESPONSE:
+			case SIPMessage::SIP_FINAL_RESPONSE:
+				$this->processResponse($packet);
+			break;
+			default:
+				// Malformed packet
+			break;
+		}
+	}
+
+	/**
+	  * Process SIP request
+	  * @param SIPMessage $packet New SIPMessage to process
+	  * @author Leo Brown
+	  * @author Leo Brown
+	  */
+	function processRequest($packet){
 
 		// process packet based on state and packet type
 		switch($packet->method){
@@ -124,7 +148,36 @@ Class Dialog{
 					// Got duplicate BYE signal
 				break;
 			} break;
-		}	
+		}
+	}
+
+	/**
+	  * Processes a received response
+	  * @param SIPMessage $packet New SIPMessage to process
+	  * @author Leo Brown
+	  */
+	function processResponse($packet){
+
+		// for a final response we need to send an ACK
+		if($packet->getPacketType() == SIPMessage::SIP_FINAL_RESPONSE){
+
+			// construct reply
+			$reply = new SIPMessage();
+			$reply->setMethod('ACK');
+			$reply->setFrom($packet->getFromString());
+			$reply->setTo($packet->getToString());
+			$reply->addVia($packet->getVia());
+			$reply->setCallId($packet->getCallId());
+			$reply->setCseq($packet->getCSeq());
+
+			// queue reply
+			$this->send($reply);
+		}
+
+		// if it's an error condition, we must change Dialog state
+		if($packet->getCode() > 299 and $packet->getCode() < 700){
+			$this->setState(Dialog::STATE_CLEARED);
+		}
 	}
 
 	/**
